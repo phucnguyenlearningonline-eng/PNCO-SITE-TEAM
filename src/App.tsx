@@ -76,6 +76,7 @@ import {
 import { exportExpensesToExcel } from './utils/excelExport';
 import { formatVND } from './utils/formatters';
 import { currentMonthValue, monthLabel } from './utils/period';
+import { OrderManagementView, isUnallocatedOrder } from './components/orders/OrderManagementView';
 import { 
   ShoppingCart, 
   Package, 
@@ -579,6 +580,8 @@ export default function App() {
         if (item.type !== 'po') return false;
         if (item.category !== 'material') return false;
         if (item.linkedPoId) return false;
+        // Đơn chưa phân bổ dự án nằm ở khung "Quản lý đơn hàng" phía trên
+        if (isUnallocatedOrder(item)) return false;
         const codeUpper = (item.code || '').trim().toUpperCase();
         if (codeUpper.startsWith('PC-') || codeUpper.startsWith('PNCO-PC-') || codeUpper.includes('PC') || codeUpper.startsWith('PT-') || codeUpper.startsWith('PNCO-PT-')) return false;
       }
@@ -667,6 +670,23 @@ export default function App() {
       }
     }
     setEditingExpense(null);
+  };
+
+  // Ghi nhận chi phí cho các đơn từ app mua hàng (gán dự án + nhà cung cấp)
+  const handleAllocateOrders = async (items: ExpenseItem[]) => {
+    if (items.length === 0) return;
+    const byId = new Map(items.map((i) => [i.id, i]));
+    setExpenses((prev) => prev.map((e) => byId.get(e.id) || e));
+    let failed = 0;
+    if (isSupabaseConfigured()) {
+      const results = await Promise.all(items.map((i) => saveRecordToAppropriateTable(i)));
+      failed = results.filter((ok) => !ok).length;
+    }
+    showToast(
+      failed > 0
+        ? `Đã ghi nhận ${items.length - failed}/${items.length} đơn. ${failed} đơn chưa lưu được lên Supabase.`
+        : `Đã ghi nhận chi phí cho ${items.length} đơn hàng`
+    );
   };
 
   const handleApprove = async (item: ExpenseItem) => {
@@ -1457,6 +1477,20 @@ export default function App() {
           ) : (
             // Default View: Filter Bar + Expense / PO Table (Orders, Materials, Transactions)
             <>
+              {activeTab === 'orders' && (
+                <OrderManagementView
+                  expenses={expenses}
+                  projects={projects}
+                  suppliers={suppliers}
+                  currentUserName={currentUser.name}
+                  onAllocate={handleAllocateOrders}
+                  onViewDetails={(item) => {
+                    setViewingReceipt(item);
+                    setAutoPrintReceipt(false);
+                  }}
+                />
+              )}
+
               <FilterBar
                 filters={filters}
                 onFilterChange={setFilters}

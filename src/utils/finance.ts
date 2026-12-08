@@ -82,6 +82,8 @@ export function getPoPaid(po: ExpenseItem, index: FinanceIndex): number {
 /** Số tiền PO còn phải trả */
 export function getPoRemaining(po: ExpenseItem, index: FinanceIndex): number {
   if (po.status === 'rejected') return 0;
+  // Đơn chưa phân bổ dự án chưa phải khoản cần chi
+  if (!(po.projectId || '').trim()) return 0;
   return Math.max(0, amountOf(po) - getPoPaid(po, index));
 }
 
@@ -93,6 +95,8 @@ export function isCostItem(e: ExpenseItem, index: FinanceIndex): boolean {
   if (!e || e.status === 'rejected') return false;
   if (isReceipt(e)) return false;
   if (isPayment(e) && index.paymentToPo.has(e.id)) return false;
+  // Đơn từ app mua hàng chưa gán dự án: chưa ghi nhận chi phí
+  if (isPurchaseOrder(e) && !(e.projectId || '').trim()) return false;
   return true;
 }
 

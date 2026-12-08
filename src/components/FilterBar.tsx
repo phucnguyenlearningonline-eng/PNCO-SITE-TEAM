@@ -63,7 +63,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
       <div className="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50/50">
         <div>
           <h2 className="text-sm sm:text-base font-bold text-slate-800 tracking-tight flex items-center gap-2">
-            <span>BẢNG QUẢN LÝ ĐƠN ĐẶT HÀNG MUA VẬT TƯ (PURCHASE ORDERS)</span>
+            <span>ĐƠN HÀNG ĐÃ GHI NHẬN CHI PHÍ (PO)</span>
             <span className="text-slate-400 font-normal">—</span>
             <span className="text-sky-800 uppercase font-bold">KỲ {currentMonthLabel}</span>
             <span className="text-xs font-normal text-slate-500 bg-slate-200/70 px-2 py-0.5 rounded-full">
@@ -194,7 +194,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-[#004e89] hover:bg-[#003865] text-white transition-all shadow-sm cursor-pointer"
           >
             <PlusCircle className="w-3.5 h-3.5" />
-            <span>+ Tạo Đơn Hàng Mua Vật Tư (PO)</span>
+            <span>+ Nhập Đơn Thủ Công</span>
           </button>
         </div>
       </div>

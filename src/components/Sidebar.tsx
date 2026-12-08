@@ -172,7 +172,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           title="Tạo đơn mua hàng / Phiếu chi mới"
         >
           <PlusCircle className="w-4 h-4 flex-shrink-0" />
-          {!isCollapsed && <span>+ TẠO ĐƠN MUA HÀNG</span>}
+          {!isCollapsed && <span>+ NHẬP ĐƠN THỦ CÔNG</span>}
         </button>
       </div>
 
