@@ -181,6 +181,12 @@ export function mapRowToExpense(row: any): ExpenseItem {
     contractAdvancePercentage: contractAdvancePercentage,
     contractPaymentStages: Array.isArray(contractPaymentStages) ? contractPaymentStages : undefined,
     contractNotes: contractNotes || undefined,
+
+    // Liên kết Phiếu Chi <-> PO (trước đây không được đọc lại khi tải trang nên mất liên kết)
+    linkedPoId: row.linked_po_id || row.linkedPoId || undefined,
+    linkedPoCode: row.linked_po_code || row.linkedPoCode || undefined,
+    receiverOrPayer: row.receiver_or_payer || undefined,
+    bankAccount: row.bank_account || undefined,
   };
 }
 

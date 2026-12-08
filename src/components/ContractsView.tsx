@@ -167,6 +167,8 @@ export const ContractsView: React.FC<ContractsViewProps> = ({
     }
 
     const remainingAmount = Math.max(0, totalContractValue - paidAmount);
+    // Cảnh báo khi tổng các đợt đã trả vượt giá trị hợp đồng (thường do nhập trùng/nhầm đợt)
+    const overpaidAmount = Math.max(0, paidAmount - totalContractValue);
     const paidPercentage = totalContractValue > 0 ? Math.round((paidAmount / totalContractValue) * 100) : 0;
 
     // Tổng số tiền đã phân bổ vào các mốc
@@ -184,6 +186,7 @@ export const ContractsView: React.FC<ContractsViewProps> = ({
       totalContractValue,
       paidAmount,
       remainingAmount,
+      overpaidAmount,
       paidPercentage,
       allocatedAmount,
       unallocatedAmount,
@@ -1153,7 +1156,7 @@ export const ContractsView: React.FC<ContractsViewProps> = ({
                   </thead>
                   <tbody className="divide-y divide-slate-200">
                     {filteredContracts.map((contract, index) => {
-                      const { totalContractValue, paidAmount, remainingAmount, paidPercentage, status } = getContractPaidInfo(contract);
+                      const { totalContractValue, paidAmount, remainingAmount, overpaidAmount, paidPercentage, status } = getContractPaidInfo(contract);
                       const isExpanded = Boolean(expandedContractIds[contract.id]);
                       const stages = contract.contractPaymentStages || [];
                       const paidStagesCount = stages.filter((s) => s.status === 'paid').length;
@@ -1262,6 +1265,11 @@ export const ContractsView: React.FC<ContractsViewProps> = ({
                               <div className="font-mono font-bold text-amber-700">
                                 {formatVND(remainingAmount)}
                               </div>
+                              {overpaidAmount > 0 && (
+                                <div className="text-[10.5px] font-bold text-rose-600" title="Tổng các đợt đã trả lớn hơn giá trị hợp đồng">
+                                  ⚠ Trả vượt {formatVND(overpaidAmount)}
+                                </div>
+                              )}
                             </td>
 
                             {/* Tiến Độ Mốc */}
@@ -1382,7 +1390,7 @@ export const ContractsView: React.FC<ContractsViewProps> = ({
           {viewMode === 'list' && (
             <div className="space-y-2.5">
               {filteredContracts.map((contract) => {
-                const { totalContractValue, paidAmount, remainingAmount, paidPercentage, status } = getContractPaidInfo(contract);
+                const { totalContractValue, paidAmount, remainingAmount, overpaidAmount, paidPercentage, status } = getContractPaidInfo(contract);
                 const isExpanded = Boolean(expandedContractIds[contract.id]);
                 const stages = contract.contractPaymentStages || [];
                 const paidStagesCount = stages.filter((s) => s.status === 'paid').length;
@@ -1452,7 +1460,7 @@ export const ContractsView: React.FC<ContractsViewProps> = ({
                             {formatVND(paidAmount)} ({paidPercentage}%)
                           </div>
                           <div className="font-mono font-bold text-amber-700 text-xs">
-                            Còn: {formatVND(remainingAmount)}
+                            Còn: {formatVND(remainingAmount)}{overpaidAmount > 0 ? ` • ⚠ Trả vượt ${formatVND(overpaidAmount)}` : ''}
                           </div>
                         </div>
                       </div>
@@ -1556,7 +1564,7 @@ export const ContractsView: React.FC<ContractsViewProps> = ({
           {viewMode === 'cards' && (
             <div className="space-y-4">
               {filteredContracts.map((contract) => {
-                const { totalContractValue, paidAmount, remainingAmount, paidPercentage, status } = getContractPaidInfo(contract);
+                const { totalContractValue, paidAmount, remainingAmount, overpaidAmount, paidPercentage, status } = getContractPaidInfo(contract);
                 const isExpanded = Boolean(expandedContractIds[contract.id]);
                 const stages = contract.contractPaymentStages || [];
 
@@ -1651,7 +1659,7 @@ export const ContractsView: React.FC<ContractsViewProps> = ({
                               Đã chi: {formatVND(paidAmount)} ({paidPercentage}%)
                             </div>
                             <div className="text-xs font-mono font-bold text-amber-700">
-                              Còn lại: {formatVND(remainingAmount)}
+                              Còn lại: {formatVND(remainingAmount)}{overpaidAmount > 0 ? ` • ⚠ Trả vượt ${formatVND(overpaidAmount)}` : ''}
                             </div>
                           </div>
 

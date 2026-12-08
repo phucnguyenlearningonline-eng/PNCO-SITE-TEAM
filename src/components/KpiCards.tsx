@@ -2,6 +2,7 @@ import React from 'react';
 import { ShoppingBag, TrendingUp, DollarSign, PieChart, AlertCircle } from 'lucide-react';
 import { ExpenseItem, Project } from '../types';
 import { formatVND } from '../utils/formatters';
+import { buildFinanceIndex, isCostItem, isReceipt, sumAmount } from '../utils/finance';
 
 interface KpiCardsProps {
   expenses: ExpenseItem[];
@@ -26,36 +27,31 @@ export const KpiCards: React.FC<KpiCardsProps> = ({
   const filteredCount = safeExpenses.length;
   const totalCount = safeAllExpenses.length;
 
-  // Total filtered expenses
-  const totalFilteredExpense = safeExpenses.reduce((sum, item) => sum + (Number(item?.totalAmount) || 0), 0);
+  // Chỉ tính chi phí thật: bỏ Phiếu Thu và Phiếu Chi dùng để trả PO (tránh tính 2 lần)
+  const index = React.useMemo(() => buildFinanceIndex(safeAllExpenses), [allExpenses]);
+  const periodCostItems = safeExpenses.filter((e) => isCostItem(e, index));
+  const totalFilteredExpense = sumAmount(periodCostItems);
 
   // Breakdown of categories in filtered items
-  const materialCost = safeExpenses
-    .filter((e) => e?.category === 'material')
-    .reduce((sum, item) => sum + (Number(item?.totalAmount) || 0), 0);
-  const transportCost = safeExpenses
-    .filter((e) => e?.category === 'transport')
-    .reduce((sum, item) => sum + (Number(item?.totalAmount) || 0), 0);
-  const mealCost = safeExpenses
-    .filter((e) => e?.category === 'overtime_meal')
-    .reduce((sum, item) => sum + (Number(item?.totalAmount) || 0), 0);
+  const materialCost = sumAmount(periodCostItems.filter((e) => e?.category === 'material'));
+  const transportCost = sumAmount(periodCostItems.filter((e) => e?.category === 'transport'));
+  const mealCost = sumAmount(periodCostItems.filter((e) => e?.category === 'overtime_meal'));
   const otherCost = totalFilteredExpense - materialCost - transportCost - mealCost;
 
-  // Total revenue from projects
-  const totalProjectRevenue = safeProjects.reduce((sum, p) => sum + (Number(p?.totalRevenue) || 0), 0);
-  const totalBudget = safeProjects.reduce((sum, p) => sum + (Number(p?.totalBudget) || 0), 0);
+  // Giá trị hợp đồng (sau phụ lục) của các dự án
+  const totalContractValue = safeProjects.reduce((sum, p) => sum + (Number(p?.totalRevenue) || 0), 0);
 
-  // Gross profit = Total Revenue - Total Expense
-  const totalAllExpensesCost = safeAllExpenses.reduce((sum, e) => sum + (Number(e?.totalAmount) || 0), 0);
+  // Tiền thực thu = tổng Phiếu Thu (toàn bộ, không phụ thuộc kỳ lọc)
+  const totalCollected = sumAmount(safeAllExpenses.filter((e) => isReceipt(e) && e.status !== 'rejected'));
+  const collectedPct = totalContractValue > 0 ? ((totalCollected / totalContractValue) * 100).toFixed(1) : '0';
+
+  // Lợi nhuận gộp dự kiến = Giá trị HĐ − Tổng chi phí cam kết lũy kế (PO + hợp đồng + chi khác)
+  const totalAllExpensesCost = sumAmount(safeAllExpenses.filter((e) => isCostItem(e, index)));
   // Không ép về 0: dự án lỗ phải hiện số âm để còn cảnh báo
-  const grossProfit = totalProjectRevenue - totalAllExpensesCost;
-  const profitMargin = totalProjectRevenue > 0 
-    ? ((grossProfit / totalProjectRevenue) * 100).toFixed(1) 
+  const grossProfit = totalContractValue - totalAllExpensesCost;
+  const profitMargin = totalContractValue > 0
+    ? ((grossProfit / totalContractValue) * 100).toFixed(1)
     : '0';
-
-  const avgRevenuePerPrj = safeProjects.length > 0 
-    ? Math.round(totalProjectRevenue / safeProjects.length) 
-    : 0;
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 mb-4">
@@ -116,23 +112,23 @@ export const KpiCards: React.FC<KpiCardsProps> = ({
       {/* CARD 3: Doanh thu thực thu dự án */}
       <div className="bg-white rounded-lg p-3.5 border border-slate-200/90 shadow-sm hover:shadow transition-shadow">
         <div className="flex items-center justify-between text-slate-500 text-xs font-bold uppercase tracking-wider mb-1.5">
-          <span>DOANH THU THỰC THU DỰ ÁN</span>
+          <span>ĐÃ THU TỪ CĐT (PHIẾU THU)</span>
           <TrendingUp className="w-4 h-4 text-sky-500" />
         </div>
         <div className="mt-1">
           <div className="text-xl sm:text-2xl font-black text-sky-600 font-mono tracking-tight">
-            {formatVND(totalProjectRevenue)}
+            {formatVND(totalCollected)}
           </div>
         </div>
         <div className="mt-2 text-xs text-slate-500 flex items-center justify-between">
-          <span>Bình quân {formatVND(avgRevenuePerPrj)}/dự án</span>
+          <span title="Tổng giá trị hợp đồng các dự án">{collectedPct}% của HĐ {formatVND(totalContractValue)}</span>
         </div>
       </div>
 
       {/* CARD 4: Lợi nhuận gộp dự án */}
       <div className="bg-white rounded-lg p-3.5 border border-slate-200/90 shadow-sm hover:shadow transition-shadow">
         <div className="flex items-center justify-between text-slate-500 text-xs font-bold uppercase tracking-wider mb-1.5">
-          <span>LỢI NHUẬN GỘP DỰ ÁN</span>
+          <span>LỢI NHUẬN GỘP DỰ KIẾN</span>
           <PieChart className="w-4 h-4 text-emerald-500" />
         </div>
         <div className="mt-1">
@@ -142,9 +138,9 @@ export const KpiCards: React.FC<KpiCardsProps> = ({
         </div>
         <div className="mt-2 text-xs text-slate-600 flex items-center justify-between">
           <span className="font-semibold text-emerald-700">
-            Tỷ suất: <span className="font-bold">{profitMargin}%</span> doanh thu
+            Tỷ suất: <span className="font-bold">{profitMargin}%</span> giá trị HĐ
           </span>
-          <span className="text-slate-400 text-[11px]" title="Lợi nhuận gộp = Doanh thu − Tổng chi lũy kế (mọi kỳ)">
+          <span className="text-slate-400 text-[11px]" title="Lợi nhuận gộp dự kiến = Giá trị HĐ − Chi phí lũy kế (PO + hợp đồng + chi khác, không tính trùng phiếu chi trả PO)">
             Chi lũy kế: {formatVND(totalAllExpensesCost)}
           </span>
         </div>

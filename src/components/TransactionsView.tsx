@@ -34,6 +34,7 @@ import {
 import { Project, ExpenseItem, ExpenseCategory } from '../types';
 import { formatVND, formatDateVN, formatTy } from '../utils/formatters';
 import { isPaymentVoucher, isReceiptVoucher, sortVouchersAndOrders } from '../utils/voucherCode';
+import { buildFinanceIndex, getPoRemaining, isCashOut, isPurchaseOrder } from '../utils/finance';
 import { SortableHeader } from './common/SortableHeader';
 import { SortDirection, naturalCompareCode, parseDateTimestamp } from '../utils/sortUtils';
 import { CreateReceiptModal } from './transactions/CreateReceiptModal';
@@ -100,18 +101,21 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     return false;
   };
 
-  // Đơn hàng PO chưa thanh toán hoặc còn nợ (Dự chi)
+  // Liên kết Phiếu Chi <-> PO (theo linkedPoId hoặc mã [DH xxxx] trong nội dung phiếu)
+  const financeIndex = useMemo(() => buildFinanceIndex(expenses), [expenses]);
+
+  // PO bị chi vượt giá trị (thường do lập 2 phiếu chi tất toán cho cùng 1 đơn)
+  const overpaidOrders = useMemo(() => {
+    return expenses
+      .filter((e) => isPurchaseOrder(e))
+      .map((po) => ({ po, paid: financeIndex.paidByPo.get(po.id) || 0 }))
+      .filter((x) => x.paid > x.po.totalAmount + 1000);
+  }, [expenses, financeIndex]);
+
+  // Đơn hàng PO còn nợ (Dự chi)
   const pendingOrders = useMemo(() => {
-    return expenses.filter((e) => {
-      const isOrder = (e.type === 'po' || e.code?.startsWith('PO-') || e.category === 'material') && !isPaymentVoucher(e) && !isReceiptVoucher(e);
-      if (!isOrder) return false;
-      const paid = e.paidAmount || expenses
-        .filter((exp) => exp.linkedPoId === e.id && (exp.status === 'paid' || isPaymentVoucher(exp)))
-        .reduce((sum, exp) => sum + exp.totalAmount, 0);
-      const rem = e.totalAmount - paid;
-      return (e.status !== 'paid' && !isPaymentVoucher(e)) || rem > 0;
-    });
-  }, [expenses]);
+    return expenses.filter((e) => isPurchaseOrder(e) && getPoRemaining(e, financeIndex) > 0);
+  }, [expenses, financeIndex]);
 
   // Danh sách giao dịch thu - chi thực tế đã phát sinh (CHỈ Phiếu Thu & Phiếu Chi thực tế)
   const transactionItems = useMemo(() => {
@@ -148,38 +152,15 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       // có thể chứa số cũ/nhập tay (vd. 4,5 tỷ ở dự án Multron không có phiếu thu nào) làm sai tổng thu.
       const totalIncome = totalRevenueFromItems;
 
-      // 2. Chi phí đã chi thực tế
-      const prjPaidExpenses = expenses.filter((e) => {
-        if (!isMatchProject(e, p) || isReceiptVoucher(e)) return false;
-        // Phiếu chi thực tế
-        if (isPaymentVoucher(e)) return true;
-        // Chi phí trực tiếp (không phải PO) đã thanh toán
-        if (e.type !== 'po' && !e.code.startsWith('PO-') && e.status === 'paid') return true;
-        // Đơn hàng PO đã thanh toán nhưng chưa có phiếu chi riêng biệt
-        if ((e.type === 'po' || e.code.startsWith('PO-')) && e.status === 'paid') {
-          const hasLinkedPayment = expenses.some((pc) => pc.linkedPoId === e.id && isPaymentVoucher(pc));
-          return !hasLinkedPayment;
-        }
-        return false;
-      });
+      // 2. Tiền đã chi thực tế: Phiếu Chi + PO đã thanh toán chưa có phiếu chi
+      const prjPaidExpenses = expenses.filter((e) => isMatchProject(e, p) && isCashOut(e, financeIndex));
       const totalPaidExpenses = prjPaidExpenses.reduce((sum, item) => sum + item.totalAmount, 0);
 
-      // 3. Dự chi từ đơn hàng PO chưa thanh toán (tính theo số tiền còn nợ sau các đợt đã chi)
-      const prjPendingOrders = expenses.filter((e) => {
-        const isOrder = (e.type === 'po' || e.code.startsWith('PO-') || e.category === 'material') && !isPaymentVoucher(e) && isMatchProject(e, p);
-        if (!isOrder) return false;
-        const paid = e.paidAmount || expenses
-          .filter((exp) => exp.linkedPoId === e.id && (exp.status === 'paid' || isPaymentVoucher(exp)))
-          .reduce((sum, exp) => sum + exp.totalAmount, 0);
-        const rem = e.totalAmount - paid;
-        return (e.status !== 'paid' && !isPaymentVoucher(e)) || rem > 0;
-      });
-      const totalPendingOrdersAmount = prjPendingOrders.reduce((sum, item) => {
-        const paid = item.paidAmount || expenses
-          .filter((exp) => exp.linkedPoId === item.id && (exp.status === 'paid' || exp.code.startsWith('PC-')))
-          .reduce((s, exp) => s + exp.totalAmount, 0);
-        return sum + Math.max(0, item.totalAmount - paid);
-      }, 0);
+      // 3. Dự chi từ đơn hàng PO chưa thanh toán (số còn nợ sau các đợt đã chi)
+      const prjPendingOrders = expenses.filter(
+        (e) => isPurchaseOrder(e) && isMatchProject(e, p) && getPoRemaining(e, financeIndex) > 0
+      );
+      const totalPendingOrdersAmount = prjPendingOrders.reduce((sum, item) => sum + getPoRemaining(item, financeIndex), 0);
 
       // 4. Giá trị hợp đồng sau PLHĐ
       const contractValue = p.totalRevenue || p.originalContractValue || 0;
@@ -213,7 +194,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         forecastedNetCashflow,
       };
     });
-  }, [projects, expenses]);
+  }, [projects, expenses, financeIndex]);
 
   // Lọc danh sách dự án hiển thị
   const filteredProjectBalances = useMemo(() => {
@@ -572,6 +553,12 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       {/* ============================================================== */}
       {/* 2. BỐN THẺ KPI DÒNG TIỀN (CHUẨN THEO HÌNH ẢNH USER)           */}
       {/* ============================================================== */}
+      {overpaidOrders.length > 0 && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800">
+          <strong>⚠ Có {overpaidOrders.length} đơn PO bị chi vượt giá trị (có thể lập phiếu chi trùng):</strong>{' '}
+          {overpaidOrders.map((o) => `${o.po.code} (đã chi ${formatVND(o.paid)} / ${formatVND(o.po.totalAmount)})`).join(' • ')}
+        </div>
+      )}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         {/* Thẻ 1: Tổng thu nhập dự án */}
         <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">

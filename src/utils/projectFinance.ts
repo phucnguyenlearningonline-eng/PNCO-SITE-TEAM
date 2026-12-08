@@ -1,5 +1,6 @@
 import { Project, ExpenseItem } from '../types';
 import { isReceiptVoucher, isPaymentVoucher } from './voucherCode';
+import { buildFinanceIndex, isCostItem } from './finance';
 
 /**
  * Khớp nối một khoản thu/chi với dự án một cách an toàn và chính xác
@@ -130,8 +131,10 @@ export function calculateProjectFinances(p: Project, expenses: ExpenseItem[]): P
   const collectedPercentage = totalAfterPLHD > 0 ? (collected / totalAfterPLHD) * 100 : 0;
 
   // 3. Chi phí thực tế của dự án (Loại trừ phiếu thu revenue và các khoản bị từ chối)
+  // Không tính Phiếu Chi dùng để trả PO (giá trị đã nằm trong PO) để tránh cộng 2 lần
+  const financeIndex = buildFinanceIndex(safeExpenses);
   const prjExpenses = safeExpenses.filter(
-    (e) => isExpenseMatchProject(e, p) && !isReceiptVoucher(e) && e.type !== 'revenue' && e.status !== 'rejected'
+    (e) => isExpenseMatchProject(e, p) && !isReceiptVoucher(e) && isCostItem(e, financeIndex)
   );
 
   const laborExpenses = prjExpenses.filter(

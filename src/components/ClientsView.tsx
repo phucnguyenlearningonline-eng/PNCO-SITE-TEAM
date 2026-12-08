@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { Project, ExpenseItem, Customer } from '../types';
 import { formatVND } from '../utils/formatters';
+import { buildFinanceIndex, isCostItem, isReceipt, sumAmount } from '../utils/finance';
 import { 
   CLIENT_TABLE_SQL, 
   CLIENT_AND_BANK_SQL, 
@@ -137,6 +138,8 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
   }, [customers, projects]);
 
   // 2. Tính toán thông tin liên kết cho từng Khách Hàng (Dự án, Doanh thu, Chi phí)
+  const financeIndex = useMemo(() => buildFinanceIndex(expenses), [expenses]);
+
   const clientDataList = useMemo(() => {
     return unifiedClients.map((client) => {
       const clientNameLower = client.name.trim().toLowerCase();
@@ -152,13 +155,15 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
         return sum + (p.totalRevenue || p.totalContractValueWithVat || p.originalContractValue || 0);
       }, 0);
 
-      // Tổng tiền CĐT đã thanh toán / tạm ứng
-      const totalCollected = clientProjects.reduce((sum, p) => sum + (p.currentAdvance || 0), 0);
-
-      // Chi phí site phát sinh liên quan tới các dự án của khách hàng này
+      // Tổng tiền CĐT đã thanh toán = tổng Phiếu Thu của các dự án (không dùng currentAdvance vì có số cũ sai)
       const projectIds = new Set(clientProjects.map((p) => p.id));
-      const clientExpenses = expenses.filter((e) => projectIds.has(e.projectId));
-      const totalSpent = clientExpenses.reduce((sum, e) => sum + e.totalAmount, 0);
+      const totalCollected = sumAmount(
+        expenses.filter((e) => projectIds.has(e.projectId) && isReceipt(e) && e.status !== 'rejected')
+      );
+
+      // Chi phí liên quan tới các dự án của khách hàng này (bỏ Phiếu Thu và phiếu chi trả PO để không tính trùng)
+      const clientExpenses = expenses.filter((e) => projectIds.has(e.projectId) && isCostItem(e, financeIndex));
+      const totalSpent = sumAmount(clientExpenses);
 
       return {
         client,
@@ -169,7 +174,7 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
         totalSpent,
       };
     });
-  }, [unifiedClients, projects, expenses]);
+  }, [unifiedClients, projects, expenses, financeIndex]);
 
   // 3. Lọc và Tìm kiếm
   const filteredClients = useMemo(() => {

@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { Supplier, ExpenseItem } from '../types';
 import { formatVND } from '../utils/formatters';
+import { buildFinanceIndex, getPoRemaining, isCostItem, isPurchaseOrder, sumAmount } from '../utils/finance';
 
 interface SuppliersViewProps {
   suppliers: Supplier[];
@@ -55,6 +56,8 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
     : filterType === 'all'
     ? suppliers
     : suppliers.filter((s) => s.type === filterType);
+
+  const financeIndex = useMemo(() => buildFinanceIndex(expenses), [expenses]);
 
   const sortedSuppliers = useMemo(() => {
     const list = [...filteredSuppliers];
@@ -230,8 +233,12 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
       {/* Grid Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         {sortedSuppliers.map((supplier, idx) => {
-          const supplierExpenses = expenses.filter((e) => e.supplier === supplier.name);
-          const totalSpent = supplierExpenses.reduce((sum, e) => sum + e.totalAmount, 0);
+          const supplierExpenses = expenses.filter((e) => e.supplier === supplier.name && isCostItem(e, financeIndex));
+          // Tổng giá trị mua/chi (không tính trùng phiếu chi trả PO) và số còn nợ theo PO
+          const totalSpent = sumAmount(supplierExpenses);
+          const owed = supplierExpenses
+            .filter((e) => isPurchaseOrder(e))
+            .reduce((sum, e) => sum + getPoRemaining(e, financeIndex), 0);
 
           return (
             <div
@@ -305,7 +312,12 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
                   <span>Bản chi tiết:</span>
                   <span className="font-bold text-slate-800 ml-1">{supplierExpenses.length} giao dịch</span>
                 </div>
-                <span className="font-mono font-bold text-slate-900 text-xs sm:text-sm">{formatVND(totalSpent)}</span>
+                <div className="text-right">
+                  <div className="font-mono font-bold text-slate-900 text-xs sm:text-sm">{formatVND(totalSpent)}</div>
+                  {owed > 0 && (
+                    <div className="font-mono text-[11px] font-semibold text-amber-700">Còn nợ: {formatVND(owed)}</div>
+                  )}
+                </div>
               </div>
             </div>
           );
