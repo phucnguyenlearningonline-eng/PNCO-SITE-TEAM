@@ -2,11 +2,11 @@ import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
 import { ExpenseItem, Project, Supplier, User, MaterialItem, Customer, BankAccount } from '../types';
 
 export const CLIENT_TABLE_SQL = `-- ================================================================
--- TẠO 1 BẢNG KHÁCH HÀNG & CHỦ ĐẦU TƯ (CLIENT) TRÊN SUPABASE
+-- TẠO 1 BẢNG KHÁCH HÀNG & CHỦ ĐẦU TƯ (CLIENTS) TRÊN SUPABASE
 -- Hệ thống M&E Phúc Nguyên - Quản lý Khách Hàng / Chủ Đầu Tư
 -- ================================================================
 
-CREATE TABLE IF NOT EXISTS public.client (
+CREATE TABLE IF NOT EXISTS public.clients (
     id TEXT PRIMARY KEY,
     code TEXT NOT NULL UNIQUE,
     name TEXT NOT NULL,
@@ -21,21 +21,21 @@ CREATE TABLE IF NOT EXISTS public.client (
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now())
 );
 
-CREATE INDEX IF NOT EXISTS idx_client_code ON public.client(code);
-CREATE INDEX IF NOT EXISTS idx_client_name ON public.client(name);
+CREATE INDEX IF NOT EXISTS idx_clients_code ON public.clients(code);
+CREATE INDEX IF NOT EXISTS idx_clients_name ON public.clients(name);
 
-ALTER TABLE public.client ENABLE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS "Allow All Client" ON public.client;
-CREATE POLICY "Allow All Client" ON public.client FOR ALL USING (true) WITH CHECK (true);
+ALTER TABLE public.clients ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Allow All Clients" ON public.clients;
+CREATE POLICY "Allow All Clients" ON public.clients FOR ALL USING (true) WITH CHECK (true);
 
 DO $$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND tablename = 'client') THEN
-    ALTER PUBLICATION supabase_realtime ADD TABLE public.client;
+  IF NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND tablename = 'clients') THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.clients;
   END IF;
 END $$;
 
-INSERT INTO public.client (id, code, name, short_name, tax_code, phone, email, address, contact_person, notes)
+INSERT INTO public.clients (id, code, name, short_name, tax_code, phone, email, address, contact_person, notes)
 VALUES
     ('kh-002', 'KH-002', 'Công Ty TNHH Tialoc Việt Nam', 'Tialoc Việt Nam', '0310892299', '028.3822.8899', 'contact@tialoc.com.vn', 'Số 68 Nguyễn Huệ, Bến Nghé, Quận 1, TP. Hồ Chí Minh', 'Mr. David Wong (Giám đốc Dự án Coherent)', 'Khách hàng FDI chủ đầu tư chuỗi nhà xưởng công nghệ cao VSIP 3'),
     ('kh-001', 'KH-001', 'Tập đoàn Bất động sản Thịnh Vượng', 'Thịnh Vượng Corp', '0308765432', '028.3999.8888', 'contact@thinhvuong.vn', 'Quận 2, TP. Thủ Đức, TP.HCM', 'Anh Trần Hùng (Ban Quản Lý Dự Án M&E)', 'Chủ đầu tư tổ hợp trung tâm thương mại & căn hộ Landmark'),
@@ -44,11 +44,11 @@ VALUES
 ON CONFLICT (id) DO NOTHING;`;
 
 export const BANK_ACCOUNTS_TABLE_SQL = `-- ================================================================
--- TẠO 1 BẢNG TÀI KHOẢN NGÂN HÀNG (BANK_ACCOUNT) TRÊN SUPABASE
+-- TẠO 1 BẢNG TÀI KHOẢN NGÂN HÀNG (BANK_ACCOUNTS) TRÊN SUPABASE
 -- Hệ thống M&E Phúc Nguyên - Quản lý Danh Sách Tài Khoản Ngân Hàng
 -- ================================================================
 
-CREATE TABLE IF NOT EXISTS public.bank_account (
+CREATE TABLE IF NOT EXISTS public.bank_accounts (
     id TEXT PRIMARY KEY,
     bank_name TEXT NOT NULL,
     account_number TEXT NOT NULL UNIQUE,
@@ -64,21 +64,21 @@ CREATE TABLE IF NOT EXISTS public.bank_account (
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now())
 );
 
-CREATE INDEX IF NOT EXISTS idx_bank_account_number ON public.bank_account(account_number);
-CREATE INDEX IF NOT EXISTS idx_bank_account_name ON public.bank_account(bank_name);
+CREATE INDEX IF NOT EXISTS idx_bank_accounts_number ON public.bank_accounts(account_number);
+CREATE INDEX IF NOT EXISTS idx_bank_accounts_bank_name ON public.bank_accounts(bank_name);
 
-ALTER TABLE public.bank_account ENABLE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS "Allow All Bank Account" ON public.bank_account;
-CREATE POLICY "Allow All Bank Account" ON public.bank_account FOR ALL USING (true) WITH CHECK (true);
+ALTER TABLE public.bank_accounts ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Allow All Bank Accounts" ON public.bank_accounts;
+CREATE POLICY "Allow All Bank Accounts" ON public.bank_accounts FOR ALL USING (true) WITH CHECK (true);
 
 DO $$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND tablename = 'bank_account') THEN
-    ALTER PUBLICATION supabase_realtime ADD TABLE public.bank_account;
+  IF NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND tablename = 'bank_accounts') THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.bank_accounts;
   END IF;
 END $$;
 
-INSERT INTO public.bank_account (id, bank_name, account_number, account_holder, branch, account_type, initial_balance, current_balance, is_default, status, notes)
+INSERT INTO public.bank_accounts (id, bank_name, account_number, account_holder, branch, account_type, initial_balance, current_balance, is_default, status, notes)
 VALUES
     ('bank-01', 'Vietcombank', '0071001234567', 'CÔNG TY TNHH KỸ THUẬT CƠ ĐIỆN PHÚC NGUYÊN', 'Chi nhánh Tân Bình, TP. Hồ Chí Minh', 'company', 1500000000, 1500000000, true, 'active', 'Tài khoản chính thanh toán hợp đồng dự án và nhận tiền tạm ứng CĐT'),
     ('bank-02', 'Techcombank', '19036789123018', 'CÔNG TY TNHH KỸ THUẬT CƠ ĐIỆN PHÚC NGUYÊN', 'Chi nhánh Bình Dương', 'company', 850000000, 850000000, false, 'active', 'Tài khoản thanh toán nhà thầu phụ, đơn mua vật tư PO và chi phí site'),
@@ -86,19 +86,18 @@ VALUES
 ON CONFLICT (id) DO NOTHING;`;
 
 export const CLEANUP_DUPLICATES_SQL = `-- ================================================================
--- XÓA BỎ 2 BẢNG TRÙNG LẶP DƯ THỪA (CHỈ GIỮ LẠI 1 BẢNG CLIENT & 1 BẢNG BANK_ACCOUNT)
+-- XÓA 2 BẢNG TRÙNG LẶP KHÔNG DÙNG ĐẾN ('client' & 'bank_account')
+-- App chỉ dùng bảng 'clients' và 'bank_accounts'. Đoạn mã này KHÔNG đụng tới 2 bảng đó.
 -- Dán đoạn mã này vào Supabase SQL Editor và nhấn RUN
 -- ================================================================
 
--- 1. Xóa bỏ trigger & bảng thừa 'clients' (chỉ giữ lại đúng 1 bảng 'client')
 DROP TRIGGER IF EXISTS trg_sync_client_to_clients ON public.client;
 DROP FUNCTION IF EXISTS sync_client_to_clients();
-DROP TABLE IF EXISTS public.clients CASCADE;
+DROP TABLE IF EXISTS public.client;
 
--- 2. Xóa bỏ trigger & bảng thừa 'bank_accounts' (chỉ giữ lại đúng 1 bảng 'bank_account')
 DROP TRIGGER IF EXISTS trg_sync_bank_account_to_accounts ON public.bank_account;
 DROP FUNCTION IF EXISTS sync_bank_account_to_accounts();
-DROP TABLE IF EXISTS public.bank_accounts CASCADE;
+DROP TABLE IF EXISTS public.bank_account;
 `;
 
 export const CLIENT_AND_BANK_SQL = `-- ================================================================
@@ -182,6 +181,12 @@ export function mapRowToExpense(row: any): ExpenseItem {
     contractAdvancePercentage: contractAdvancePercentage,
     contractPaymentStages: Array.isArray(contractPaymentStages) ? contractPaymentStages : undefined,
     contractNotes: contractNotes || undefined,
+
+    // Liên kết Phiếu Chi <-> PO (trước đây không được đọc lại khi tải trang nên mất liên kết)
+    linkedPoId: row.linked_po_id || row.linkedPoId || undefined,
+    linkedPoCode: row.linked_po_code || row.linkedPoCode || undefined,
+    receiverOrPayer: row.receiver_or_payer || undefined,
+    bankAccount: row.bank_account || undefined,
   };
 }
 
@@ -515,98 +520,69 @@ export async function deleteSupplierFromSupabase(id: string): Promise<boolean> {
 }
 
 // ==============================================================
-// CLIENTS / CUSTOMERS SERVICE (HỖ TRỢ CẢ BẢNG 'client' VÀ 'clients')
+// CLIENTS / CUSTOMERS SERVICE (bảng chuẩn: public.clients)
 // ==============================================================
+// Lưu ý: Database production chỉ có bảng 'clients' và 'bank_accounts'.
+// Trước đây code gọi thêm bảng 'client' / 'bank_account' (không tồn tại) nên
+// mỗi lần tải trang phát sinh lỗi 404 và kênh realtime bị hỏng.
+export const CLIENTS_TABLE = 'clients';
+export const BANK_ACCOUNTS_TABLE = 'bank_accounts';
+
+function isMissingTableError(error: any): boolean {
+  if (!error) return false;
+  return error.code === '42P01' || error.code === 'PGRST205' || error.status === 404;
+}
+
+function mapRowToCustomer(row: any): Customer {
+  return {
+    id: row.id,
+    code: row.code || `KH-${row.id}`,
+    name: row.name,
+    shortName: row.short_name || row.shortName || undefined,
+    taxCode: row.tax_code || row.taxCode || undefined,
+    phone: row.phone || undefined,
+    email: row.email || undefined,
+    address: row.address || undefined,
+    contactPerson: row.contact_person || row.contactPerson || undefined,
+    notes: row.notes || undefined,
+  };
+}
 
 /**
- * Kiểm tra xem bảng 'client' hoặc 'clients' đã tồn tại trên Supabase hay chưa
+ * Kiểm tra bảng 'clients' đã tồn tại trên Supabase hay chưa
  */
 export async function checkClientTableOnSupabase(): Promise<{
   clientTableExists: boolean;
   clientsTableExists: boolean;
-  activeTable: 'client' | 'clients' | null;
+  activeTable: 'clients' | null;
 }> {
   const supabase = getSupabaseClient();
   if (!supabase) return { clientTableExists: false, clientsTableExists: false, activeTable: null };
 
-  let clientTableExists = false;
-  let clientsTableExists = false;
-
+  let exists = false;
   try {
-    const { error: err1 } = await supabase.from('client').select('id', { head: true, count: 'exact' });
-    if (!err1 || err1.code !== '42P01') {
-      clientTableExists = true;
-    }
+    const { error } = await supabase.from(CLIENTS_TABLE).select('id', { head: true, count: 'exact' });
+    exists = !isMissingTableError(error);
   } catch (e) {}
 
-  try {
-    const { error: err2 } = await supabase.from('clients').select('id', { head: true, count: 'exact' });
-    if (!err2 || err2.code !== '42P01') {
-      clientsTableExists = true;
-    }
-  } catch (e) {}
-
-  return {
-    clientTableExists,
-    clientsTableExists,
-    activeTable: clientTableExists ? 'client' : (clientsTableExists ? 'clients' : null),
-  };
+  return { clientTableExists: exists, clientsTableExists: exists, activeTable: exists ? 'clients' : null };
 }
 
 export async function fetchClientsFromSupabase(): Promise<Customer[] | null> {
   const supabase = getSupabaseClient();
   if (!supabase) return null;
 
-  const mapRows = (data: any[]): Customer[] =>
-    (data || []).map((row: any): Customer => ({
-      id: row.id,
-      code: row.code || `KH-${row.id}`,
-      name: row.name,
-      shortName: row.short_name || row.shortName || undefined,
-      taxCode: row.tax_code || row.taxCode || undefined,
-      phone: row.phone || undefined,
-      email: row.email || undefined,
-      address: row.address || undefined,
-      contactPerson: row.contact_person || row.contactPerson || undefined,
-      notes: row.notes || undefined,
-    }));
-
-  // 1. Thử lấy từ bảng 'client' trước (chính xác theo yêu cầu người dùng)
   try {
-    const { data: dataClient, error: errClient } = await supabase.from('client').select('*');
-    if (!errClient && dataClient && dataClient.length > 0) {
-      return mapRows(dataClient);
-    }
-    // Nếu bảng client tồn tại nhưng chưa có dòng nào, thử kiểm tra clients
-    if (!errClient && dataClient && dataClient.length === 0) {
-      const { data: dataClients, error: errClients } = await supabase.from('clients').select('*');
-      if (!errClients && dataClients && dataClients.length > 0) {
-        return mapRows(dataClients);
-      }
-      return [];
-    }
-  } catch (err) {}
-
-  // 2. Dự phòng: Thử lấy từ bảng 'clients'
-  try {
-    const { data, error } = await supabase.from('clients').select('*');
-    if (!error && data) {
-      return mapRows(data);
-    }
-    if (error && error.code === '42P01') {
-      console.warn('Cả hai bảng public.client và public.clients chưa được tạo trên Supabase.');
-      return null;
-    }
+    const { data, error } = await supabase.from(CLIENTS_TABLE).select('*');
     if (error) {
       console.warn('Supabase fetch clients error:', error.message);
       return null;
     }
+    return (data || []).map(mapRowToCustomer);
   } catch (err) {
     console.error('Failed to fetch clients:', err);
     return null;
   }
-
-  return null;
 }
 
 export async function upsertClientToSupabase(client: Customer): Promise<{
@@ -632,73 +608,32 @@ export async function upsertClientToSupabase(client: Customer): Promise<{
     updated_at: new Date().toISOString(),
   };
 
-  let savedTable: string | null = null;
-  let clientTableMissing = false;
-  let clientsTableMissing = false;
-  let lastError: string | undefined;
-
-  // 1. Lưu vào bảng 'client' trước (chính xác theo yêu cầu người dùng)
   try {
-    const { error: err1 } = await supabase.from('client').upsert(payload);
-    if (!err1) {
-      savedTable = 'client';
-    } else if (err1.code === '42P01') {
-      clientTableMissing = true;
-    } else {
-      lastError = err1.message;
-      console.warn('Supabase upsert into table client error:', err1.message);
+    const { error } = await supabase.from(CLIENTS_TABLE).upsert(payload);
+    if (!error) return { success: true, tableUsed: CLIENTS_TABLE };
+    if (isMissingTableError(error)) {
+      return {
+        success: false,
+        tableMissing: true,
+        error: 'Bảng clients chưa được tạo trên Supabase. Hãy chạy mã SQL tạo bảng clients.',
+      };
     }
+    console.warn('Supabase upsert clients error:', error.message);
+    return { success: false, error: error.message };
   } catch (e: any) {
-    lastError = e?.message || String(e);
+    return { success: false, error: e?.message || 'Lỗi khi lưu thông tin khách hàng' };
   }
-
-  // 2. Đồng bộ tiếp vào bảng 'clients' (nếu có để đồng nhất dữ liệu)
-  try {
-    const { error: err2 } = await supabase.from('clients').upsert(payload);
-    if (!err2) {
-      savedTable = savedTable ? `${savedTable} & clients` : 'clients';
-    } else if (err2.code === '42P01') {
-      clientsTableMissing = true;
-    } else if (!savedTable) {
-      lastError = err2.message;
-      console.warn('Supabase upsert into table clients error:', err2.message);
-    }
-  } catch (e: any) {
-    if (!savedTable) lastError = e?.message || String(e);
-  }
-
-  if (savedTable) {
-    return { success: true, tableUsed: savedTable };
-  }
-
-  if (clientTableMissing && clientsTableMissing) {
-    console.warn('Cả hai bảng public.client và public.clients đều chưa tồn tại trên Supabase.');
-    return {
-      success: false,
-      tableMissing: true,
-      error: 'Bảng client chưa được tạo trên Supabase. Hãy chạy mã SQL tạo bảng client.',
-    };
-  }
-
-  return { success: false, error: lastError || 'Lỗi khi lưu thông tin khách hàng' };
 }
 
 export async function deleteClientFromSupabase(id: string): Promise<boolean> {
   const supabase = getSupabaseClient();
   if (!supabase) return false;
-
-  let success = false;
   try {
-    const { error: err1 } = await supabase.from('client').delete().eq('id', id);
-    if (!err1) success = true;
-  } catch (err) {}
-
-  try {
-    const { error: err2 } = await supabase.from('clients').delete().eq('id', id);
-    if (!err2) success = true;
-  } catch (err) {}
-
-  return success;
+    const { error } = await supabase.from(CLIENTS_TABLE).delete().eq('id', id);
+    return !error;
+  } catch (err) {
+    return false;
+  }
 }
 
 export function subscribeToClientsRealtime(
@@ -709,149 +644,81 @@ export function subscribeToClientsRealtime(
   const supabase = getSupabaseClient();
   if (!supabase) return () => {};
 
-  const mapRow = (row: any): Customer => ({
-    id: row.id,
-    code: row.code,
-    name: row.name,
-    shortName: row.short_name || undefined,
-    taxCode: row.tax_code || undefined,
-    phone: row.phone || undefined,
-    email: row.email || undefined,
-    address: row.address || undefined,
-    contactPerson: row.contact_person || undefined,
-    notes: row.notes || undefined,
-  });
-
-  // Đăng ký realtime cho bảng client
-  const channelClient = supabase
-    .channel('public:client:realtime')
-    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'client' }, (p) => {
-      if (onInsert && p.new) onInsert(mapRow(p.new));
-    })
-    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'client' }, (p) => {
-      if (onUpdate && p.new) onUpdate(mapRow(p.new));
-    })
-    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'client' }, (p) => {
-      if (onDelete && p.old) onDelete(p.old.id);
-    })
-    .subscribe();
-
-  // Đăng ký realtime cho bảng clients
-  const channelClients = supabase
+  const channel = supabase
     .channel('public:clients:realtime')
-    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'clients' }, (p) => {
-      if (onInsert && p.new) onInsert(mapRow(p.new));
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: CLIENTS_TABLE }, (p) => {
+      if (onInsert && p.new) onInsert(mapRowToCustomer(p.new));
     })
-    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'clients' }, (p) => {
-      if (onUpdate && p.new) onUpdate(mapRow(p.new));
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: CLIENTS_TABLE }, (p) => {
+      if (onUpdate && p.new) onUpdate(mapRowToCustomer(p.new));
     })
-    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'clients' }, (p) => {
-      if (onDelete && p.old) onDelete(p.old.id);
+    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: CLIENTS_TABLE }, (p) => {
+      if (onDelete && p.old) onDelete((p.old as any).id);
     })
     .subscribe();
 
   return () => {
-    supabase.removeChannel(channelClient);
-    supabase.removeChannel(channelClients);
+    supabase.removeChannel(channel);
   };
 }
 
 // ==============================================================
-// BANK ACCOUNTS SERVICE (HỖ TRỢ CẢ BẢNG 'bank_accounts' VÀ 'bank_account')
+// BANK ACCOUNTS SERVICE (bảng chuẩn: public.bank_accounts)
 // ==============================================================
 
+function mapRowToBankAccount(row: any): BankAccount {
+  return {
+    id: row.id,
+    bankName: row.bank_name || row.bankName || '',
+    accountNumber: row.account_number || row.accountNumber || '',
+    accountHolder: row.account_holder || row.accountHolder || '',
+    branch: row.branch || undefined,
+    accountType: (row.account_type || row.accountType || 'company') as any,
+    initialBalance: Number(row.initial_balance || row.initialBalance || 0),
+    currentBalance: Number(row.current_balance ?? row.currentBalance ?? row.initial_balance ?? 0),
+    isDefault: Boolean(row.is_default || row.isDefault),
+    status: (row.status || 'active') as any,
+    notes: row.notes || undefined,
+    createdAt: row.created_at || undefined,
+    updatedAt: row.updated_at || undefined,
+  };
+}
+
 /**
- * Kiểm tra xem bảng 'bank_accounts' hoặc 'bank_account' đã tồn tại trên Supabase hay chưa
+ * Kiểm tra bảng 'bank_accounts' đã tồn tại trên Supabase hay chưa
  */
 export async function checkBankAccountsTableOnSupabase(): Promise<{
   bankAccountsTableExists: boolean;
   bankAccountTableExists: boolean;
-  activeTable: 'bank_accounts' | 'bank_account' | null;
+  activeTable: 'bank_accounts' | null;
 }> {
   const supabase = getSupabaseClient();
   if (!supabase) return { bankAccountsTableExists: false, bankAccountTableExists: false, activeTable: null };
 
-  let bankAccountsTableExists = false;
-  let bankAccountTableExists = false;
-
+  let exists = false;
   try {
-    const { error: err1 } = await supabase.from('bank_accounts').select('id', { head: true, count: 'exact' });
-    if (!err1 || err1.code !== '42P01') {
-      bankAccountsTableExists = true;
-    }
+    const { error } = await supabase.from(BANK_ACCOUNTS_TABLE).select('id', { head: true, count: 'exact' });
+    exists = !isMissingTableError(error);
   } catch (e) {}
 
-  try {
-    const { error: err2 } = await supabase.from('bank_account').select('id', { head: true, count: 'exact' });
-    if (!err2 || err2.code !== '42P01') {
-      bankAccountTableExists = true;
-    }
-  } catch (e) {}
-
-  return {
-    bankAccountsTableExists,
-    bankAccountTableExists,
-    activeTable: bankAccountsTableExists ? 'bank_accounts' : (bankAccountTableExists ? 'bank_account' : null),
-  };
+  return { bankAccountsTableExists: exists, bankAccountTableExists: exists, activeTable: exists ? 'bank_accounts' : null };
 }
 
 export async function fetchBankAccountsFromSupabase(): Promise<BankAccount[] | null> {
   const supabase = getSupabaseClient();
   if (!supabase) return null;
 
-  const mapRows = (data: any[]): BankAccount[] =>
-    (data || []).map((row: any): BankAccount => ({
-      id: row.id,
-      bankName: row.bank_name || row.bankName || '',
-      accountNumber: row.account_number || row.accountNumber || '',
-      accountHolder: row.account_holder || row.accountHolder || '',
-      branch: row.branch || undefined,
-      accountType: (row.account_type || row.accountType || 'company') as any,
-      initialBalance: Number(row.initial_balance || row.initialBalance || 0),
-      currentBalance: Number(row.current_balance || row.currentBalance || row.initial_balance || 0),
-      isDefault: Boolean(row.is_default || row.isDefault),
-      status: (row.status || 'active') as any,
-      notes: row.notes || undefined,
-      createdAt: row.created_at || undefined,
-      updatedAt: row.updated_at || undefined,
-    }));
-
-  // 1. Ưu tiên lấy từ bảng 'bank_account' (chuẩn số ít đồng bộ với 'client')
   try {
-    const { data: dataAccount, error: errAccount } = await supabase.from('bank_account').select('*');
-    if (!errAccount && dataAccount && dataAccount.length > 0) {
-      return mapRows(dataAccount);
-    }
-    if (!errAccount && dataAccount && dataAccount.length === 0) {
-      // Nếu có bảng nhưng chưa có dữ liệu, kiểm tra bảng cũ bank_accounts nếu có
-      const { data: dataAccounts, error: errAccounts } = await supabase.from('bank_accounts').select('*');
-      if (!errAccounts && dataAccounts && dataAccounts.length > 0) {
-        return mapRows(dataAccounts);
-      }
-      return [];
-    }
-  } catch (err) {}
-
-  // 2. Dự phòng: Thử lấy từ bảng 'bank_accounts'
-  try {
-    const { data, error } = await supabase.from('bank_accounts').select('*');
-    if (!error && data) {
-      return mapRows(data);
-    }
-    if (error && error.code === '42P01') {
-      console.warn('Bảng public.bank_account chưa được tạo trên Supabase.');
-      return null;
-    }
+    const { data, error } = await supabase.from(BANK_ACCOUNTS_TABLE).select('*');
     if (error) {
       console.warn('Supabase fetch bank accounts error:', error.message);
       return null;
     }
+    return (data || []).map(mapRowToBankAccount);
   } catch (err) {
     console.error('Failed to fetch bank accounts:', err);
     return null;
   }
-
-  return null;
 }
 
 export async function upsertBankAccountToSupabase(item: BankAccount): Promise<{
@@ -878,75 +745,32 @@ export async function upsertBankAccountToSupabase(item: BankAccount): Promise<{
     updated_at: new Date().toISOString(),
   };
 
-  let savedTable: string | null = null;
-  let bankAccountTableMissing = false;
-  let bankAccountsTableMissing = false;
-  let lastError: string | undefined;
-
-  // 1. Lưu vào bảng 'bank_account' (chuẩn số ít)
   try {
-    const { error: err1 } = await supabase.from('bank_account').upsert(payload);
-    if (!err1) {
-      savedTable = 'bank_account';
-    } else if (err1.code === '42P01') {
-      bankAccountTableMissing = true;
-    } else {
-      lastError = err1.message;
-      console.warn('Supabase upsert into bank_account error:', err1.message);
+    const { error } = await supabase.from(BANK_ACCOUNTS_TABLE).upsert(payload);
+    if (!error) return { success: true, tableUsed: BANK_ACCOUNTS_TABLE };
+    if (isMissingTableError(error)) {
+      return {
+        success: false,
+        tableMissing: true,
+        error: 'Bảng bank_accounts chưa được tạo trên Supabase. Hãy chạy mã SQL tạo bảng bank_accounts.',
+      };
     }
+    console.warn('Supabase upsert bank_accounts error:', error.message);
+    return { success: false, error: error.message };
   } catch (e: any) {
-    lastError = e?.message || String(e);
+    return { success: false, error: e?.message || 'Lỗi khi lưu thông tin tài khoản ngân hàng' };
   }
-
-  // 2. Dự phòng: Nếu chưa lưu được và có bảng 'bank_accounts'
-  if (!savedTable) {
-    try {
-      const { error: err2 } = await supabase.from('bank_accounts').upsert(payload);
-      if (!err2) {
-        savedTable = 'bank_accounts';
-      } else if (err2.code === '42P01') {
-        bankAccountsTableMissing = true;
-      } else {
-        lastError = err2.message;
-        console.warn('Supabase upsert into bank_accounts error:', err2.message);
-      }
-    } catch (e: any) {
-      lastError = e?.message || String(e);
-    }
-  }
-
-  if (savedTable) {
-    return { success: true, tableUsed: savedTable };
-  }
-
-  if (bankAccountTableMissing && bankAccountsTableMissing) {
-    console.warn('Bảng public.bank_account chưa tồn tại trên Supabase.');
-    return {
-      success: false,
-      tableMissing: true,
-      error: 'Bảng bank_account chưa được tạo trên Supabase. Hãy chạy mã SQL tạo bảng bank_account.',
-    };
-  }
-
-  return { success: false, error: lastError || 'Lỗi khi lưu thông tin tài khoản ngân hàng' };
 }
 
 export async function deleteBankAccountFromSupabase(id: string): Promise<boolean> {
   const supabase = getSupabaseClient();
   if (!supabase) return false;
-
-  let success = false;
   try {
-    const { error: err1 } = await supabase.from('bank_accounts').delete().eq('id', id);
-    if (!err1) success = true;
-  } catch (err) {}
-
-  try {
-    const { error: err2 } = await supabase.from('bank_account').delete().eq('id', id);
-    if (!err2) success = true;
-  } catch (err) {}
-
-  return success;
+    const { error } = await supabase.from(BANK_ACCOUNTS_TABLE).delete().eq('id', id);
+    return !error;
+  } catch (err) {
+    return false;
+  }
 }
 
 export function subscribeToBankAccountsRealtime(
@@ -957,51 +781,21 @@ export function subscribeToBankAccountsRealtime(
   const supabase = getSupabaseClient();
   if (!supabase) return () => {};
 
-  const mapRow = (row: any): BankAccount => ({
-    id: row.id,
-    bankName: row.bank_name || row.bankName || '',
-    accountNumber: row.account_number || row.accountNumber || '',
-    accountHolder: row.account_holder || row.accountHolder || '',
-    branch: row.branch || undefined,
-    accountType: (row.account_type || row.accountType || 'company') as any,
-    initialBalance: Number(row.initial_balance || row.initialBalance || 0),
-    currentBalance: Number(row.current_balance || row.currentBalance || row.initial_balance || 0),
-    isDefault: Boolean(row.is_default || row.isDefault),
-    status: (row.status || 'active') as any,
-    notes: row.notes || undefined,
-    createdAt: row.created_at || undefined,
-    updatedAt: row.updated_at || undefined,
-  });
-
-  const channelAccounts = supabase
+  const channel = supabase
     .channel('public:bank_accounts:realtime')
-    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'bank_accounts' }, (p) => {
-      if (onInsert && p.new) onInsert(mapRow(p.new));
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: BANK_ACCOUNTS_TABLE }, (p) => {
+      if (onInsert && p.new) onInsert(mapRowToBankAccount(p.new));
     })
-    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'bank_accounts' }, (p) => {
-      if (onUpdate && p.new) onUpdate(mapRow(p.new));
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: BANK_ACCOUNTS_TABLE }, (p) => {
+      if (onUpdate && p.new) onUpdate(mapRowToBankAccount(p.new));
     })
-    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'bank_accounts' }, (p) => {
-      if (onDelete && p.old) onDelete(p.old.id);
-    })
-    .subscribe();
-
-  const channelAccount = supabase
-    .channel('public:bank_account:realtime')
-    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'bank_account' }, (p) => {
-      if (onInsert && p.new) onInsert(mapRow(p.new));
-    })
-    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'bank_account' }, (p) => {
-      if (onUpdate && p.new) onUpdate(mapRow(p.new));
-    })
-    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'bank_account' }, (p) => {
-      if (onDelete && p.old) onDelete(p.old.id);
+    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: BANK_ACCOUNTS_TABLE }, (p) => {
+      if (onDelete && p.old) onDelete((p.old as any).id);
     })
     .subscribe();
 
   return () => {
-    supabase.removeChannel(channelAccounts);
-    supabase.removeChannel(channelAccount);
+    supabase.removeChannel(channel);
   };
 }
 

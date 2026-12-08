@@ -1,4 +1,4 @@
-import * as XLSX from 'xlsx';
+// xlsx (~400KB) chỉ được tải khi người dùng bấm Xuất Excel
 import { ExpenseItem } from '../types';
 import { formatDateVN, getCategoryLabel, getPriorityLabel, getStatusLabel } from './formatters';
 
@@ -10,13 +10,14 @@ interface ExportOptions {
   exportedBy?: string;
 }
 
-export function exportExpensesToExcel({
+export async function exportExpensesToExcel({
   items,
   reportTitle = 'BẢNG KÊ QUẢN LÝ CHI TIÊU & MUA HÀNG TẠI SITE',
-  periodLabel = 'Kỳ Tháng 09/2026',
+  periodLabel = 'Toàn bộ các tháng',
   projectName = 'Tất cả công trình',
   exportedBy = 'Hệ Thống Kế Toán Phúc Nguyên M&E',
-}: ExportOptions) {
+}: ExportOptions): Promise<void> {
+  const XLSX = await import('xlsx');
   // Create workbook
   const wb = XLSX.utils.book_new();
 

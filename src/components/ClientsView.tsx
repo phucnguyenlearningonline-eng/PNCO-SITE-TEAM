@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { Project, ExpenseItem, Customer } from '../types';
 import { formatVND } from '../utils/formatters';
+import { buildFinanceIndex, isCostItem, isReceipt, sumAmount } from '../utils/finance';
 import { 
   CLIENT_TABLE_SQL, 
   CLIENT_AND_BANK_SQL, 
@@ -137,6 +138,8 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
   }, [customers, projects]);
 
   // 2. Tính toán thông tin liên kết cho từng Khách Hàng (Dự án, Doanh thu, Chi phí)
+  const financeIndex = useMemo(() => buildFinanceIndex(expenses), [expenses]);
+
   const clientDataList = useMemo(() => {
     return unifiedClients.map((client) => {
       const clientNameLower = client.name.trim().toLowerCase();
@@ -152,13 +155,15 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
         return sum + (p.totalRevenue || p.totalContractValueWithVat || p.originalContractValue || 0);
       }, 0);
 
-      // Tổng tiền CĐT đã thanh toán / tạm ứng
-      const totalCollected = clientProjects.reduce((sum, p) => sum + (p.currentAdvance || 0), 0);
-
-      // Chi phí site phát sinh liên quan tới các dự án của khách hàng này
+      // Tổng tiền CĐT đã thanh toán = tổng Phiếu Thu của các dự án (không dùng currentAdvance vì có số cũ sai)
       const projectIds = new Set(clientProjects.map((p) => p.id));
-      const clientExpenses = expenses.filter((e) => projectIds.has(e.projectId));
-      const totalSpent = clientExpenses.reduce((sum, e) => sum + e.totalAmount, 0);
+      const totalCollected = sumAmount(
+        expenses.filter((e) => projectIds.has(e.projectId) && isReceipt(e) && e.status !== 'rejected')
+      );
+
+      // Chi phí liên quan tới các dự án của khách hàng này (bỏ Phiếu Thu và phiếu chi trả PO để không tính trùng)
+      const clientExpenses = expenses.filter((e) => projectIds.has(e.projectId) && isCostItem(e, financeIndex));
+      const totalSpent = sumAmount(clientExpenses);
 
       return {
         client,
@@ -169,7 +174,7 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
         totalSpent,
       };
     });
-  }, [unifiedClients, projects, expenses]);
+  }, [unifiedClients, projects, expenses, financeIndex]);
 
   // 3. Lọc và Tìm kiếm
   const filteredClients = useMemo(() => {
@@ -336,7 +341,7 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
               type="button"
               onClick={() => setIsSqlModalOpen(true)}
               className="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs"
-              title="Xem và sao chép mã SQL tạo bảng client & bank_accounts trên Supabase"
+              title="Xem và sao chép mã SQL tạo bảng clients & bank_accounts trên Supabase"
             >
               <Database className="w-3.5 h-3.5 text-emerald-600" />
               <span>⚡ SQL Tạo Bảng client</span>
@@ -770,7 +775,7 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
                 </div>
                 <div>
                   <h4 className="font-black text-sm sm:text-base">
-                    Mã SQL Khởi Tạo Bảng 'client' &amp; 'bank_accounts' Trên Supabase
+                    Mã SQL Khởi Tạo Bảng 'clients' &amp; 'bank_accounts' Trên Supabase
                   </h4>
                   <p className="text-[11px] text-sky-100">
                     Lưu trữ khách hàng và tài khoản ngân hàng trực tiếp vào cơ sở dữ liệu Supabase

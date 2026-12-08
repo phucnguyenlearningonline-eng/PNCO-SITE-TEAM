@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { 
   TrendingUp, 
   PieChart as PieChartIcon, 
@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { ExpenseItem, Project, User } from '../types';
 import { formatVND, formatNumber, getCategoryLabel } from '../utils/formatters';
+import { buildFinanceIndex, isCashOut, isCostItem, isReceipt, sumAmount } from '../utils/finance';
 
 interface ChartsViewProps {
   expenses: ExpenseItem[];
@@ -28,33 +29,23 @@ export const ChartsView: React.FC<ChartsViewProps> = ({
   projects,
   users,
 }) => {
-  const [selectedYear] = useState('2026');
+  const [selectedYear] = useState(String(new Date().getFullYear()));
   const [hoveredMonth, setHoveredMonth] = useState<number | null>(null);
 
-  // Group expenses by Month (1 to 12)
+  // Phân loại chứng từ dùng chung (tránh cộng Phiếu Thu vào chi, tránh tính PO 2 lần)
+  const index = useMemo(() => buildFinanceIndex(expenses), [expenses]);
+  const costItems = useMemo(() => expenses.filter((e) => isCostItem(e, index)), [expenses, index]);
+
+  // Theo tháng: cột xanh = tiền thực thu (Phiếu Thu), cột đỏ = tiền thực chi (Phiếu Chi + PO đã thanh toán chưa có phiếu chi)
   const monthData = Array.from({ length: 12 }, (_, i) => {
     const monthNum = i + 1;
     const monthStr = monthNum < 10 ? `0${monthNum}` : `${monthNum}`;
     const yearMonth = `${selectedYear}-${monthStr}`;
 
-    const monthExpenses = expenses.filter((e) => e.date.startsWith(yearMonth));
-    const totalExpense = monthExpenses.reduce((sum, e) => sum + e.totalAmount, 0);
-
-    // Realistic monthly advance / revenue cash flow for M&E contractor
-    const advanceReceived = [
-      800000000,   // T1
-      650000000,   // T2
-      1200000000,  // T3
-      1400000000,  // T4
-      1800000000,  // T5
-      2100000000,  // T6
-      1900000000,  // T7
-      2200000000,  // T8
-      2500000000,  // T9 (peak execution month)
-      1800000000,  // T10
-      1500000000,  // T11
-      1100000000,  // T12
-    ][i];
+    const inMonth = expenses.filter((e) => (e.date || '').startsWith(yearMonth) && e.status !== 'rejected');
+    const cashOut = inMonth.filter((e) => isCashOut(e, index));
+    const totalExpense = sumAmount(cashOut);
+    const advanceReceived = sumAmount(inMonth.filter((e) => isReceipt(e)));
 
     return {
       month: `Tháng ${monthNum}`,
@@ -62,33 +53,21 @@ export const ChartsView: React.FC<ChartsViewProps> = ({
       totalExpense,
       advanceReceived,
       variance: advanceReceived - totalExpense,
-      itemCount: monthExpenses.length,
+      itemCount: cashOut.length,
     };
   });
 
   const maxChartValue = Math.max(
     ...monthData.map((d) => Math.max(d.totalExpense, d.advanceReceived)),
-    3000000000
+    1
   );
 
-  // Category breakdown calculations
-  const totalAllExpenses = expenses.reduce((sum, e) => sum + e.totalAmount, 0);
-
-  const materialCost = expenses
-    .filter((e) => e.category === 'material')
-    .reduce((sum, e) => sum + e.totalAmount, 0);
-
-  const transportCost = expenses
-    .filter((e) => e.category === 'transport')
-    .reduce((sum, e) => sum + e.totalAmount, 0);
-
-  const mealCost = expenses
-    .filter((e) => e.category === 'overtime_meal')
-    .reduce((sum, e) => sum + e.totalAmount, 0);
-
-  const otherCost = expenses
-    .filter((e) => e.category === 'labor_sub' || e.category === 'other')
-    .reduce((sum, e) => sum + e.totalAmount, 0);
+  // Cơ cấu chi phí lũy kế (chi phí cam kết: PO + hợp đồng + chi khác)
+  const totalAllExpenses = sumAmount(costItems);
+  const materialCost = sumAmount(costItems.filter((e) => e.category === 'material'));
+  const transportCost = sumAmount(costItems.filter((e) => e.category === 'transport'));
+  const mealCost = sumAmount(costItems.filter((e) => e.category === 'overtime_meal'));
+  const otherCost = totalAllExpenses - materialCost - transportCost - mealCost;
 
   const materialPct = totalAllExpenses > 0 ? (materialCost / totalAllExpenses) * 100 : 0;
   const transportPct = totalAllExpenses > 0 ? (transportCost / totalAllExpenses) * 100 : 0;
@@ -97,8 +76,8 @@ export const ChartsView: React.FC<ChartsViewProps> = ({
 
   // Breakdown by Project
   const projectStats = projects.map((prj) => {
-    const prjExpenses = expenses.filter((e) => e.projectId === prj.id);
-    const spent = prjExpenses.reduce((sum, e) => sum + e.totalAmount, 0);
+    const prjExpenses = costItems.filter((e) => e.projectId === prj.id);
+    const spent = sumAmount(prjExpenses);
     const pct = prj.totalBudget > 0 ? (spent / prj.totalBudget) * 100 : 0;
     return {
       ...prj,
@@ -111,8 +90,8 @@ export const ChartsView: React.FC<ChartsViewProps> = ({
 
   // User expenses stats
   const userStats = users.map((user) => {
-    const userExpenses = expenses.filter((e) => e.createdById === user.id);
-    const total = userExpenses.reduce((sum, e) => sum + e.totalAmount, 0);
+    const userExpenses = costItems.filter((e) => e.createdById === user.id);
+    const total = sumAmount(userExpenses);
     const pending = userExpenses.filter((e) => e.status === 'pending').length;
     return {
       user,
@@ -159,7 +138,7 @@ export const ChartsView: React.FC<ChartsViewProps> = ({
               <span>Biểu Đồ So Sánh Thu Nhập (Tạm Ứng) & Chi Tiêu Thực Tế Từng Tháng</span>
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              Cân đối dòng tiền tại site: Cột xanh là Tạm ứng/Doanh thu nhận về, cột đỏ là Chi phí thực chi tại site.
+              Cân đối dòng tiền tại site: Cột xanh là tiền thực thu (Phiếu Thu), cột đỏ là tiền thực chi (Phiếu Chi + PO đã thanh toán).
             </p>
           </div>
 
@@ -167,11 +146,11 @@ export const ChartsView: React.FC<ChartsViewProps> = ({
           <div className="flex items-center gap-4 text-xs font-semibold">
             <div className="flex items-center gap-1.5">
               <span className="w-3.5 h-3.5 rounded bg-sky-500 inline-block"></span>
-              <span className="text-slate-700">Tạm ứng / Dòng tiền thu</span>
+              <span className="text-slate-700">Thực thu (Phiếu Thu)</span>
             </div>
             <div className="flex items-center gap-1.5">
               <span className="w-3.5 h-3.5 rounded bg-rose-500 inline-block"></span>
-              <span className="text-slate-700">Tổng chi tiêu tại site</span>
+              <span className="text-slate-700">Thực chi</span>
             </div>
           </div>
         </div>
@@ -421,19 +400,27 @@ export const ChartsView: React.FC<ChartsViewProps> = ({
                   <div className="mt-2.5">
                     <div className="flex justify-between text-xs font-semibold mb-1">
                       <span className="text-slate-600">Đã chi: {formatVND(prj.spent)}</span>
-                      <span className="text-sky-700">{prj.pctSpent}% dự toán</span>
+                      {prj.totalBudget > 0 ? (
+                        <span className={Number(prj.pctSpent) > 100 ? 'text-rose-600' : 'text-sky-700'}>{prj.pctSpent}% dự toán</span>
+                      ) : (
+                        <span className="text-amber-600">Chưa nhập dự toán</span>
+                      )}
                     </div>
                     <div className="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
                       <div
                         style={{ width: `${Math.min(100, Number(prj.pctSpent))}%` }}
-                        className="h-full bg-gradient-to-r from-sky-500 to-cyan-500 rounded-full"
+                        className={`h-full rounded-full ${Number(prj.pctSpent) > 100 ? 'bg-rose-500' : 'bg-gradient-to-r from-sky-500 to-cyan-500'}`}
                       />
                     </div>
                     <div className="flex justify-between text-[11px] text-slate-500 mt-1">
-                      <span>Dự toán: {formatVND(prj.totalBudget)}</span>
-                      <span className="text-emerald-600 font-medium">
-                        Còn lại: {formatVND(prj.remaining)}
-                      </span>
+                      <span>Dự toán: {prj.totalBudget > 0 ? formatVND(prj.totalBudget) : '—'}</span>
+                      {prj.totalBudget > 0 && (
+                        prj.spent > prj.totalBudget ? (
+                          <span className="text-rose-600 font-semibold">Vượt: {formatVND(prj.spent - prj.totalBudget)}</span>
+                        ) : (
+                          <span className="text-emerald-600 font-medium">Còn lại: {formatVND(prj.remaining)}</span>
+                        )
+                      )}
                     </div>
                   </div>
                 </div>
@@ -496,8 +483,8 @@ export const ChartsView: React.FC<ChartsViewProps> = ({
                   <td className="py-3 px-3 text-right font-mono font-bold text-slate-900">
                     {formatVND(total)}
                   </td>
-                  <td className="py-3 px-3 text-right font-mono text-slate-500">
-                    {formatVND(user.monthlyLimit)}
+                  <td className={`py-3 px-3 text-right font-mono ${user.monthlyLimit > 0 && total > user.monthlyLimit ? 'text-rose-600 font-bold' : 'text-slate-500'}`} title={user.monthlyLimit > 0 && total > user.monthlyLimit ? 'Tổng chi vượt hạn mức' : undefined}>
+                    {formatVND(user.monthlyLimit)}{user.monthlyLimit > 0 && total > user.monthlyLimit ? ' ⚠' : ''}
                   </td>
                 </tr>
               ))}

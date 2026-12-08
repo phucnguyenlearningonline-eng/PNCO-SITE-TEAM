@@ -3,6 +3,7 @@ import { ShoppingCart, CreditCard, AlertCircle, Clock, CheckCircle2, ChevronRigh
 import { ExpenseItem, Project } from '../../types';
 import { formatVND, formatDateVN, formatTy } from '../../utils/formatters';
 import { isPaymentVoucher, isReceiptVoucher } from '../../utils/voucherCode';
+import { buildFinanceIndex, getPoPaid as getPoPaidShared, getPoRemaining as getPoRemainingShared } from '../../utils/finance';
 import { SortableHeader } from '../common/SortableHeader';
 import { SortDirection, naturalCompareCode, parseDateTimestamp } from '../../utils/sortUtils';
 
@@ -36,16 +37,10 @@ export const PendingPayablesTable: React.FC<PendingPayablesTableProps> = ({
     setSortDirection('desc');
   };
 
-  const getPoPaid = (po: ExpenseItem) => {
-    return po.paidAmount || expenses
-      .filter((exp) => exp.linkedPoId === po.id && (exp.status === 'paid' || isPaymentVoucher(exp)))
-      .reduce((sum, exp) => sum + exp.totalAmount, 0);
-  };
-
-  const getPoRemaining = (po: ExpenseItem) => {
-    const paid = getPoPaid(po);
-    return Math.max(0, po.totalAmount - paid);
-  };
+  // Dùng bộ tính chung: nhận cả phiếu chi liên kết qua linkedPoId hoặc mã [DH xxxx]
+  const financeIndex = useMemo(() => buildFinanceIndex(expenses), [expenses]);
+  const getPoPaid = (po: ExpenseItem) => getPoPaidShared(po, financeIndex);
+  const getPoRemaining = (po: ExpenseItem) => getPoRemainingShared(po, financeIndex);
 
   // Lọc các đơn hàng PO thực tế còn nợ (Tuyệt đối loại bỏ Phiếu Chi PC- và Đơn đã trả đủ, sắp xếp theo lựa chọn)
   const pendingOrders = useMemo(() => {
