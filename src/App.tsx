@@ -556,17 +556,19 @@ export default function App() {
   // Ngày của toàn bộ chứng từ để bộ lọc kỳ xem tự có đủ các tháng có dữ liệu
   const expenseDates = useMemo(() => expenses.map((e) => e.date).filter(Boolean), [expenses]);
 
-  // Lần đầu tải dữ liệu: nếu tháng hiện tại chưa có chứng từ nào thì tự chuyển sang tháng gần nhất có dữ liệu
+  // Lần đầu tải dữ liệu: nếu tháng hiện tại chưa có đơn PO nào thì tự chuyển sang tháng gần nhất có đơn PO
+  // (tab mặc định là Đơn hàng PO nên phải dựa theo ngày của PO, không phải phiếu thu/chi)
+  const poDates = useMemo(() => expenses.filter((e) => e.type === 'po').map((e) => e.date).filter(Boolean), [expenses]);
   const autoPickedMonthRef = useRef(false);
   useEffect(() => {
-    if (autoPickedMonthRef.current || expenseDates.length === 0) return;
+    if (autoPickedMonthRef.current || poDates.length === 0) return;
     autoPickedMonthRef.current = true;
     setFilters((prev) => {
-      if (prev.month === 'all' || expenseDates.some((d) => d.startsWith(prev.month))) return prev;
-      const latest = expenseDates.reduce((max, d) => (d > max ? d : max), '');
+      if (prev.month === 'all' || poDates.some((d) => d.startsWith(prev.month))) return prev;
+      const latest = poDates.reduce((max, d) => (d > max ? d : max), '');
       return latest ? { ...prev, month: latest.slice(0, 7) } : prev;
     });
-  }, [expenseDates]);
+  }, [poDates]);
 
   // Filtered expenses calculation
   const filteredExpenses = useMemo<ExpenseItem[]>(() => {
