@@ -7,12 +7,15 @@ interface KpiCardsProps {
   expenses: ExpenseItem[];
   allExpenses: ExpenseItem[];
   projects: Project[];
+  /** Nhãn kỳ đang lọc, ví dụ 'Tháng 12/2026' */
+  periodLabel?: string;
 }
 
 export const KpiCards: React.FC<KpiCardsProps> = ({
   expenses = [],
   allExpenses = [],
   projects = [],
+  periodLabel = 'Kỳ đang lọc',
 }) => {
   const safeExpenses = Array.isArray(expenses) ? expenses.filter(Boolean) : [];
   const safeAllExpenses = Array.isArray(allExpenses) ? allExpenses.filter(Boolean) : [];
@@ -36,6 +39,7 @@ export const KpiCards: React.FC<KpiCardsProps> = ({
   const mealCost = safeExpenses
     .filter((e) => e?.category === 'overtime_meal')
     .reduce((sum, item) => sum + (Number(item?.totalAmount) || 0), 0);
+  const otherCost = totalFilteredExpense - materialCost - transportCost - mealCost;
 
   // Total revenue from projects
   const totalProjectRevenue = safeProjects.reduce((sum, p) => sum + (Number(p?.totalRevenue) || 0), 0);
@@ -43,7 +47,8 @@ export const KpiCards: React.FC<KpiCardsProps> = ({
 
   // Gross profit = Total Revenue - Total Expense
   const totalAllExpensesCost = safeAllExpenses.reduce((sum, e) => sum + (Number(e?.totalAmount) || 0), 0);
-  const grossProfit = Math.max(0, totalProjectRevenue - totalAllExpensesCost);
+  // Không ép về 0: dự án lỗ phải hiện số âm để còn cảnh báo
+  const grossProfit = totalProjectRevenue - totalAllExpensesCost;
   const profitMargin = totalProjectRevenue > 0 
     ? ((grossProfit / totalProjectRevenue) * 100).toFixed(1) 
     : '0';
@@ -82,7 +87,7 @@ export const KpiCards: React.FC<KpiCardsProps> = ({
         </div>
         <div className="mt-2 text-xs text-slate-600 font-medium flex items-center justify-between">
           <span className="text-rose-600 font-semibold">{pendingCount} đơn chờ phê duyệt</span>
-          <span className="text-slate-400 text-[11px]">Kỳ hiện tại</span>
+          <span className="text-slate-400 text-[11px]">{periodLabel}</span>
         </div>
       </div>
 
@@ -99,10 +104,11 @@ export const KpiCards: React.FC<KpiCardsProps> = ({
         </div>
         <div className="mt-2 text-[11.5px] text-slate-500 leading-tight">
           <div className="flex items-center justify-between">
-            <span>Vật tư M&E + Vận chuyển + Cơm ca</span>
+            <span>{periodLabel}</span>
           </div>
           <div className="text-[10.5px] text-slate-400 mt-0.5 truncate">
             VT: {formatVND(materialCost)} | VC: {formatVND(transportCost)} | Ăn: {formatVND(mealCost)}
+            {otherCost !== 0 && <> | Khác: {formatVND(otherCost)}</>}
           </div>
         </div>
       </div>
@@ -130,7 +136,7 @@ export const KpiCards: React.FC<KpiCardsProps> = ({
           <PieChart className="w-4 h-4 text-emerald-500" />
         </div>
         <div className="mt-1">
-          <div className="text-xl sm:text-2xl font-black text-emerald-700 font-mono tracking-tight">
+          <div className={`text-xl sm:text-2xl font-black font-mono tracking-tight ${grossProfit < 0 ? 'text-rose-600' : 'text-emerald-700'}`}>
             {formatVND(grossProfit)}
           </div>
         </div>
@@ -138,7 +144,9 @@ export const KpiCards: React.FC<KpiCardsProps> = ({
           <span className="font-semibold text-emerald-700">
             Tỷ suất: <span className="font-bold">{profitMargin}%</span> doanh thu
           </span>
-          <span className="text-slate-400 text-[11px]">{projects.length} dự án thi công</span>
+          <span className="text-slate-400 text-[11px]" title="Lợi nhuận gộp = Doanh thu − Tổng chi lũy kế (mọi kỳ)">
+            Chi lũy kế: {formatVND(totalAllExpensesCost)}
+          </span>
         </div>
       </div>
     </div>

@@ -175,7 +175,7 @@ export const ProjectFinancialModal: React.FC<ProjectFinancialModalProps> = ({
 
             <span className="flex items-center gap-1.5 text-slate-700">
               <Coffee className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Cơm ca &amp; Tiếp khách: <strong className="font-mono text-slate-900">{formatVND(mealTotal + otherTotal)}</strong></span>
+              <span>Cơm ca &amp; Tiếp khách: <strong className="font-mono text-slate-900">{formatVND(mealTotal)}</strong></span>
             </span>
           </div>
 

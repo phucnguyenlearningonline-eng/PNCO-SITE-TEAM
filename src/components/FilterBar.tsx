@@ -10,6 +10,7 @@ import {
   X
 } from 'lucide-react';
 import { FilterState, Project } from '../types';
+import { buildMonthOptions, monthLabel } from '../utils/period';
 
 interface FilterBarProps {
   filters: FilterState;
@@ -18,6 +19,8 @@ interface FilterBarProps {
   totalFilteredCount: number;
   onExportExcel: () => void;
   onOpenCreateModal: () => void;
+  /** Ngày của các bản ghi (YYYY-MM-DD) để bổ sung các tháng có dữ liệu vào bộ lọc */
+  availableDates?: string[];
 }
 
 export const FilterBar: React.FC<FilterBarProps> = ({
@@ -27,29 +30,32 @@ export const FilterBar: React.FC<FilterBarProps> = ({
   totalFilteredCount,
   onExportExcel,
   onOpenCreateModal,
+  availableDates,
 }) => {
-  const months = [
-    { value: 'all', label: 'Toàn bộ các tháng' },
-    { value: '2026-09', label: 'Tháng Chín 2026' },
-    { value: '2026-08', label: 'Tháng Tám 2026' },
-    { value: '2026-07', label: 'Tháng Bảy 2026' },
-  ];
+  const months = React.useMemo(
+    () => [
+      { value: 'all', label: 'Toàn bộ các tháng' },
+      ...buildMonthOptions(availableDates || []).map((v) => ({ value: v, label: monthLabel(v) })),
+    ],
+    [availableDates]
+  );
 
   const currentMonthIndex = months.findIndex((m) => m.value === filters.month);
 
+  // Danh sách sắp xếp mới nhất trước: "tháng trước" = phần tử kế tiếp, "tháng sau" = phần tử trước đó.
   const handlePrevMonth = () => {
-    if (currentMonthIndex > 0) {
-      onFilterChange({ ...filters, month: months[currentMonthIndex - 1].value });
-    }
-  };
-
-  const handleNextMonth = () => {
-    if (currentMonthIndex < months.length - 1 && currentMonthIndex !== -1) {
+    if (currentMonthIndex !== -1 && currentMonthIndex < months.length - 1) {
       onFilterChange({ ...filters, month: months[currentMonthIndex + 1].value });
     }
   };
 
-  const currentMonthLabel = months.find((m) => m.value === filters.month)?.label || 'Tháng Chín 2026';
+  const handleNextMonth = () => {
+    if (currentMonthIndex > 1) {
+      onFilterChange({ ...filters, month: months[currentMonthIndex - 1].value });
+    }
+  };
+
+  const currentMonthLabel = monthLabel(filters.month);
 
   return (
     <div className="bg-white rounded-lg border border-slate-200 shadow-sm mb-4 overflow-hidden">

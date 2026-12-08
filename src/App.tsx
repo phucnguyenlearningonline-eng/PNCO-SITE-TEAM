@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
 import { 
   Header 
 } from './components/Header';
@@ -20,29 +20,8 @@ import {
   getNextOrderCode 
 } from './components/ExpenseModal';
 import { 
-  ReceiptViewModal 
-} from './components/ReceiptViewModal';
-import { 
-  UsersModal 
-} from './components/UsersModal';
-import { 
   LoginModal 
 } from './components/LoginModal';
-import { 
-  ProjectsView 
-} from './components/ProjectsView';
-import { 
-  SuppliersView 
-} from './components/SuppliersView';
-import { 
-  ChartsView 
-} from './components/ChartsView';
-import { 
-  BackupModal 
-} from './components/BackupModal';
-import { 
-  SupabaseModal 
-} from './components/SupabaseModal';
 import { 
   isSupabaseConfigured 
 } from './lib/supabase';
@@ -73,11 +52,6 @@ import {
   subscribeToClientsRealtime,
   subscribeToBankAccountsRealtime
 } from './services/supabaseService';
-import { ClientsView } from './components/ClientsView';
-import { BankAccountsView } from './components/BankAccountsView';
-import { MaterialsView } from './components/MaterialsView';
-import { ContractsView } from './components/ContractsView';
-import { TransactionsView } from './components/TransactionsView';
 import { sortVouchersAndOrders } from './utils/voucherCode';
 import { safeSetItem } from './utils/safeStorage';
 import { 
@@ -101,6 +75,7 @@ import {
 } from './types';
 import { exportExpensesToExcel } from './utils/excelExport';
 import { formatVND } from './utils/formatters';
+import { currentMonthValue, monthLabel } from './utils/period';
 import { 
   ShoppingCart, 
   Package, 
@@ -115,6 +90,27 @@ import {
   FileSignature,
   Landmark
 } from 'lucide-react';
+
+// Tải theo nhu cầu (code-splitting): mỗi tab / hộp thoại chỉ tải khi người dùng mở, giúp trang đầu nhẹ hơn.
+const ProjectsView = lazy(() => import('./components/ProjectsView').then((m) => ({ default: m.ProjectsView })));
+const SuppliersView = lazy(() => import('./components/SuppliersView').then((m) => ({ default: m.SuppliersView })));
+const ChartsView = lazy(() => import('./components/ChartsView').then((m) => ({ default: m.ChartsView })));
+const ClientsView = lazy(() => import('./components/ClientsView').then((m) => ({ default: m.ClientsView })));
+const BankAccountsView = lazy(() => import('./components/BankAccountsView').then((m) => ({ default: m.BankAccountsView })));
+const MaterialsView = lazy(() => import('./components/MaterialsView').then((m) => ({ default: m.MaterialsView })));
+const ContractsView = lazy(() => import('./components/ContractsView').then((m) => ({ default: m.ContractsView })));
+const TransactionsView = lazy(() => import('./components/TransactionsView').then((m) => ({ default: m.TransactionsView })));
+const ReceiptViewModal = lazy(() => import('./components/ReceiptViewModal').then((m) => ({ default: m.ReceiptViewModal })));
+const UsersModal = lazy(() => import('./components/UsersModal').then((m) => ({ default: m.UsersModal })));
+const BackupModal = lazy(() => import('./components/BackupModal').then((m) => ({ default: m.BackupModal })));
+const SupabaseModal = lazy(() => import('./components/SupabaseModal').then((m) => ({ default: m.SupabaseModal })));
+
+const TabLoading = () => (
+  <div className="flex items-center justify-center py-16 text-slate-500 text-sm gap-2">
+    <span className="w-4 h-4 border-2 border-sky-500 border-t-transparent rounded-full animate-spin" />
+    Đang tải...
+  </div>
+);
 
 const STORAGE_KEYS = {
   EXPENSES: 'phuc_nguyen_me_expenses_v1',
@@ -349,14 +345,14 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('orders');
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
-  // Filters state (Defaults to September 2026 as shown in screenshot)
+  // Filters state (mặc định là tháng hiện tại)
   const [filters, setFilters] = useState<FilterState>({
     search: '',
     projectId: 'all',
     category: 'all',
     status: 'all',
     priority: 'all',
-    month: '2026-09',
+    month: currentMonthValue(),
     onlyPending: false,
   });
 
@@ -557,6 +553,21 @@ export default function App() {
     };
   }, []);
 
+  // Ngày của toàn bộ chứng từ để bộ lọc kỳ xem tự có đủ các tháng có dữ liệu
+  const expenseDates = useMemo(() => expenses.map((e) => e.date).filter(Boolean), [expenses]);
+
+  // Lần đầu tải dữ liệu: nếu tháng hiện tại chưa có chứng từ nào thì tự chuyển sang tháng gần nhất có dữ liệu
+  const autoPickedMonthRef = useRef(false);
+  useEffect(() => {
+    if (autoPickedMonthRef.current || expenseDates.length === 0) return;
+    autoPickedMonthRef.current = true;
+    setFilters((prev) => {
+      if (prev.month === 'all' || expenseDates.some((d) => d.startsWith(prev.month))) return prev;
+      const latest = expenseDates.reduce((max, d) => (d > max ? d : max), '');
+      return latest ? { ...prev, month: latest.slice(0, 7) } : prev;
+    });
+  }, [expenseDates]);
+
   // Filtered expenses calculation
   const filteredExpenses = useMemo<ExpenseItem[]>(() => {
     const list = expenses.filter((item) => {
@@ -703,24 +714,26 @@ export default function App() {
   };
 
   // Excel Export Handler
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
     const selectedPrjName = filters.projectId === 'all' 
       ? 'Tất cả công trình' 
       : projects.find((p) => p.id === filters.projectId)?.name || 'Dự án Phúc Nguyên';
 
-    const periodLabel = filters.month === 'all' 
-      ? 'Toàn bộ các tháng 2026' 
-      : `Tháng ${filters.month.split('-')[1]}/2026`;
+    const periodLabel = monthLabel(filters.month);
 
-    exportExpensesToExcel({
+    try {
+      await exportExpensesToExcel({
       items: filteredExpenses,
       reportTitle: 'BẢNG KÊ QUẢN LÝ CHI TIÊU & MUA HÀNG TẠI CÔNG TRƯỜNG',
       periodLabel,
       projectName: selectedPrjName,
       exportedBy: `${currentUser.name} (${currentUser.roleTitle})`,
-    });
-
-    showToast(`Đã xuất ${filteredExpenses.length} bản ghi ra tệp Excel (.xlsx)`);
+      });
+      showToast(`Đã xuất ${filteredExpenses.length} bản ghi ra tệp Excel (.xlsx)`);
+    } catch (err) {
+      console.error('Export Excel failed:', err);
+      showToast('Xuất Excel thất bại, vui lòng thử lại.');
+    }
   };
 
   // Switch User handler
@@ -1120,11 +1133,13 @@ export default function App() {
 
         {/* Main Content Area */}
         <main className="flex-1 overflow-y-auto p-3 sm:p-5 max-w-[1920px]">
+          <Suspense fallback={<TabLoading />}>
           {/* Top 4 KPI Summary Cards (always dynamic and informative) */}
           <KpiCards
             expenses={filteredExpenses}
             allExpenses={expenses}
             projects={projects}
+            periodLabel={monthLabel(filters.month)}
           />
 
           {/* Horizontal Sub-tabs Bar (Exactly matching the design in user's image) */}
@@ -1445,6 +1460,7 @@ export default function App() {
                 onFilterChange={setFilters}
                 projects={projects}
                 totalFilteredCount={filteredExpenses.length}
+                availableDates={expenseDates}
                 onExportExcel={handleExportExcel}
                 onOpenCreateModal={() => {
                   setEditingExpense(null);
@@ -1474,6 +1490,7 @@ export default function App() {
               />
             </>
           )}
+          </Suspense>
         </main>
       </div>
 
@@ -1495,6 +1512,8 @@ export default function App() {
         defaultType={activeTab === 'orders' ? 'po' : 'expense'}
       />
 
+      <Suspense fallback={null}>
+      {viewingReceipt && (
       <ReceiptViewModal
         item={viewingReceipt}
         onClose={() => {
@@ -1508,7 +1527,9 @@ export default function App() {
         onApprove={handleApprove}
         onEdit={(item) => setEditingExpense(item)}
       />
+      )}
 
+      {isUsersModalOpen && (
       <UsersModal
         isOpen={isUsersModalOpen}
         onClose={() => setIsUsersModalOpen(false)}
@@ -1521,6 +1542,7 @@ export default function App() {
         }}
         onDeleteUser={handleDeleteUser}
       />
+      )}
 
       {/* Login Gate Modal */}
       <LoginModal
@@ -1529,6 +1551,7 @@ export default function App() {
         onLoginSuccess={handleLoginSuccess}
       />
 
+      {isBackupModalOpen && (
       <BackupModal
         isOpen={isBackupModalOpen}
         onClose={() => setIsBackupModalOpen(false)}
@@ -1540,7 +1563,9 @@ export default function App() {
         onRestoreData={handleRestoreData}
         onResetDefaults={handleResetDefaults}
       />
+      )}
 
+      {isSupabaseModalOpen && (
       <SupabaseModal
         isOpen={isSupabaseModalOpen}
         onClose={() => setIsSupabaseModalOpen(false)}
@@ -1553,6 +1578,8 @@ export default function App() {
         bankAccounts={bankAccounts}
         onRefreshDataFromSupabase={loadDataFromSupabase}
       />
+      )}
+      </Suspense>
     </div>
   );
 }

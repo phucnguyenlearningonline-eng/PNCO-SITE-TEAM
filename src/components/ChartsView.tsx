@@ -421,19 +421,27 @@ export const ChartsView: React.FC<ChartsViewProps> = ({
                   <div className="mt-2.5">
                     <div className="flex justify-between text-xs font-semibold mb-1">
                       <span className="text-slate-600">Đã chi: {formatVND(prj.spent)}</span>
-                      <span className="text-sky-700">{prj.pctSpent}% dự toán</span>
+                      {prj.totalBudget > 0 ? (
+                        <span className={Number(prj.pctSpent) > 100 ? 'text-rose-600' : 'text-sky-700'}>{prj.pctSpent}% dự toán</span>
+                      ) : (
+                        <span className="text-amber-600">Chưa nhập dự toán</span>
+                      )}
                     </div>
                     <div className="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
                       <div
                         style={{ width: `${Math.min(100, Number(prj.pctSpent))}%` }}
-                        className="h-full bg-gradient-to-r from-sky-500 to-cyan-500 rounded-full"
+                        className={`h-full rounded-full ${Number(prj.pctSpent) > 100 ? 'bg-rose-500' : 'bg-gradient-to-r from-sky-500 to-cyan-500'}`}
                       />
                     </div>
                     <div className="flex justify-between text-[11px] text-slate-500 mt-1">
-                      <span>Dự toán: {formatVND(prj.totalBudget)}</span>
-                      <span className="text-emerald-600 font-medium">
-                        Còn lại: {formatVND(prj.remaining)}
-                      </span>
+                      <span>Dự toán: {prj.totalBudget > 0 ? formatVND(prj.totalBudget) : '—'}</span>
+                      {prj.totalBudget > 0 && (
+                        prj.spent > prj.totalBudget ? (
+                          <span className="text-rose-600 font-semibold">Vượt: {formatVND(prj.spent - prj.totalBudget)}</span>
+                        ) : (
+                          <span className="text-emerald-600 font-medium">Còn lại: {formatVND(prj.remaining)}</span>
+                        )
+                      )}
                     </div>
                   </div>
                 </div>
@@ -496,8 +504,8 @@ export const ChartsView: React.FC<ChartsViewProps> = ({
                   <td className="py-3 px-3 text-right font-mono font-bold text-slate-900">
                     {formatVND(total)}
                   </td>
-                  <td className="py-3 px-3 text-right font-mono text-slate-500">
-                    {formatVND(user.monthlyLimit)}
+                  <td className={`py-3 px-3 text-right font-mono ${user.monthlyLimit > 0 && total > user.monthlyLimit ? 'text-rose-600 font-bold' : 'text-slate-500'}`} title={user.monthlyLimit > 0 && total > user.monthlyLimit ? 'Tổng chi vượt hạn mức' : undefined}>
+                    {formatVND(user.monthlyLimit)}{user.monthlyLimit > 0 && total > user.monthlyLimit ? ' ⚠' : ''}
                   </td>
                 </tr>
               ))}

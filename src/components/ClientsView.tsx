@@ -336,7 +336,7 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
               type="button"
               onClick={() => setIsSqlModalOpen(true)}
               className="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs"
-              title="Xem và sao chép mã SQL tạo bảng client & bank_accounts trên Supabase"
+              title="Xem và sao chép mã SQL tạo bảng clients & bank_accounts trên Supabase"
             >
               <Database className="w-3.5 h-3.5 text-emerald-600" />
               <span>⚡ SQL Tạo Bảng client</span>
@@ -770,7 +770,7 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
                 </div>
                 <div>
                   <h4 className="font-black text-sm sm:text-base">
-                    Mã SQL Khởi Tạo Bảng 'client' &amp; 'bank_accounts' Trên Supabase
+                    Mã SQL Khởi Tạo Bảng 'clients' &amp; 'bank_accounts' Trên Supabase
                   </h4>
                   <p className="text-[11px] text-sky-100">
                     Lưu trữ khách hàng và tài khoản ngân hàng trực tiếp vào cơ sở dữ liệu Supabase
