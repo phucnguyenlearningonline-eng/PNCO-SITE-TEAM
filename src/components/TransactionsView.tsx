@@ -144,8 +144,9 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         (e) => isMatchProject(e, p) && isReceiptVoucher(e)
       );
       const totalRevenueFromItems = prjRevenues.reduce((sum, item) => sum + item.totalAmount, 0);
-      // Kết hợp cả currentAdvance của dự án nếu lớn hơn
-      const totalIncome = Math.max(totalRevenueFromItems, p.currentAdvance || 0);
+      // Chỉ tính tiền thực thu từ Phiếu Thu. Không lấy currentAdvance của dự án vì trường này
+      // có thể chứa số cũ/nhập tay (vd. 4,5 tỷ ở dự án Multron không có phiếu thu nào) làm sai tổng thu.
+      const totalIncome = totalRevenueFromItems;
 
       // 2. Chi phí đã chi thực tế
       const prjPaidExpenses = expenses.filter((e) => {
@@ -200,7 +201,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         project: p,
         contractValue,
         totalIncome,
-        revenuesCount: Math.max(prjRevenues.length, totalIncome > 0 ? 1 : 0),
+        revenuesCount: prjRevenues.length,
         totalPaidExpenses,
         expensesCount: prjPaidExpenses.length,
         totalPendingOrdersAmount,
@@ -414,11 +415,6 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   // Xử lý lưu phiếu thu
   const handleSaveReceipt = (receipt: ExpenseItem) => {
     onSaveExpense(receipt);
-    // Cập nhật currentAdvance của dự án nếu cần
-    const prj = projects.find((p) => p.id === receipt.projectId);
-    if (prj) {
-      prj.currentAdvance = (prj.currentAdvance || 0) + receipt.totalAmount;
-    }
   };
 
   // Xử lý lưu phiếu chi (có đồng bộ PO nếu chọn)
@@ -620,7 +616,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           <div className="text-[11px] text-slate-500 mt-2 flex items-center justify-between">
             <span>Vật tư + Thầu phụ + Nhân công</span>
             <span className="font-semibold text-slate-700 font-mono">
-              {currentScopeTotals.expensesCount} phiếu chi
+              {currentScopeTotals.expensesCount} khoản chi
             </span>
           </div>
         </div>
@@ -636,7 +632,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           </div>
           <div className="text-[11px] text-slate-500 mt-2 flex items-center justify-between">
             <span>Chênh lệch Thu thuần - Chi phí</span>
-            <span className="font-bold text-emerald-700">Biên LN: {currentScopeTotals.profitMargin.toFixed(1)}%</span>
+            <span className="font-bold text-emerald-700" title="Dòng tiền ròng / Tổng thu. Chưa trừ PO chưa thanh toán nên không phải lợi nhuận thật.">Tỷ lệ còn lại: {currentScopeTotals.profitMargin.toFixed(1)}%</span>
           </div>
         </div>
 
@@ -818,7 +814,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                             -{formatVND(item.totalPaidExpenses)}
                           </div>
                           <div className="text-[10px] text-slate-400 mt-0.5">
-                            {item.expenseProgress.toFixed(1)}% HĐ ({item.expensesCount} phiếu)
+                            {item.expenseProgress.toFixed(1)}% HĐ ({item.expensesCount} khoản)
                           </div>
                         </td>
 
